@@ -11,7 +11,7 @@ import {
   splitByHeadline,
   type SortKey,
 } from '../results'
-import { ConfidenceBadge, HowCalculated, TooFewToScore } from './ScoreParts'
+import { ConfidenceBadge, HowCalculated, InstagramCoverageChip, TooFewToScore } from './ScoreParts'
 
 const COLUMNS: { key: SortKey; label: string; howCalculated?: string }[] = [
   { key: 'rank', label: '#', howCalculated: HOW_CALCULATED.ranking },
@@ -117,7 +117,9 @@ export function ResultsTable({ restaurants, onOpenRestaurant }: ResultsTableProp
                 <td className="px-3 py-2">
                   <ConfidenceBadge confidence={restaurant.headline.confidence} />
                 </td>
-                <td className="px-3 py-2 text-xs text-muted">{restaurant.instagram_coverage}</td>
+                <td className="px-3 py-2">
+                  <InstagramCoverageChip coverage={restaurant.instagram_coverage} />
+                </td>
               </tr>
             ))}
             {visible.length === 0 && (

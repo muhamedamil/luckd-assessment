@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { runSearchAgain, type RunSummary, type SearchDetail } from '../api'
+import { instagramRun, runSearchAgain, type RunSummary, type SearchDetail } from '../api'
 import { useSearch } from '../hooks'
 import { EvidencePanel } from './EvidencePanel'
 import { HowChosen } from './HowChosen'
@@ -205,8 +205,26 @@ function SearchBody({ search, onChanged, onOpenRestaurant }: SearchBodyProps) {
         onOpenRestaurant={onOpenRestaurant}
       />
       {search.run_summary && <RunSummaryLine summary={search.run_summary} />}
+      <InstagramLine search={search} />
       <HowChosen search={search} restaurants={frozen} onOpenRestaurant={onOpenRestaurant} />
     </>
+  )
+}
+
+/** What the search's Instagram scrape read, or why it was skipped. */
+function InstagramLine({ search }: { search: SearchDetail }) {
+  const run = instagramRun(search.counts)
+  if (run === null) return null
+  const posts = search.counts.instagram_posts ?? 0
+  const mentions = search.counts.instagram_mentions ?? 0
+  return (
+    <p className="text-sm text-muted">
+      {run.status !== null &&
+        `Instagram: ${posts} ${posts === 1 ? 'post' : 'posts'} read, ${mentions} collected as mentions before cleaning` +
+          (run.cost_usd !== null ? ` for about $${run.cost_usd.toFixed(2)}` : '') +
+          ` (${run.actor}, build ${run.build ?? 'unknown'}). `}
+      {run.note}
+    </p>
   )
 }
 

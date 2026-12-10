@@ -100,7 +100,7 @@ export interface RestaurantResult {
   /** The overall reading's score; absent in older snapshots. */
   overall?: AspectResult
   mention_count: number
-  instagram_coverage: 'full' | 'partial' | 'none'
+  instagram_coverage: InstagramCoverage
   /** Set only for a restaurant without a headline that has mentions. */
   summary?: EvidenceSummary | null
   /** Set only for a restaurant with a headline; absent in older snapshots. */
@@ -108,6 +108,25 @@ export interface RestaurantResult {
 }
 
 /** What the run did, stored with the snapshot. */
+export type InstagramCoverage = 'full' | 'partial' | 'none'
+
+/** The search's one Instagram scrape, as S5 recorded it in the counts. */
+export interface InstagramRun {
+  actor: string
+  /** The actor build that ran; null when no run happened. */
+  build: string | null
+  status: string | null
+  cost_usd: number | null
+  /** Why Instagram was skipped or cut short; null when it finished. */
+  note: string | null
+}
+
+/** Read the Instagram scrape from a search's counts, if S5 has run. */
+export function instagramRun(counts: Record<string, unknown>): InstagramRun | null {
+  const run = counts.instagram
+  return run !== null && typeof run === 'object' && 'actor' in run ? (run as InstagramRun) : null
+}
+
 export interface RunSummary {
   restaurants_ranked: number
   restaurants_with_score: number

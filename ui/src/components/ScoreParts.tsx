@@ -1,12 +1,36 @@
 import { useId, useState } from 'react'
 
-import type { AspectResult, ConfidenceLabel } from '../api'
+import type { AspectResult, ConfidenceLabel, InstagramCoverage } from '../api'
 
 const CONFIDENCE_STYLES: Record<ConfidenceLabel, string> = {
   high: 'bg-emerald-100 text-emerald-900',
   medium: 'bg-sky-100 text-sky-900',
   low: 'bg-amber-100 text-amber-900',
   insufficient: 'bg-stone-200 text-stone-700',
+}
+
+const COVERAGE_STYLES: Record<InstagramCoverage, string> = {
+  full: 'bg-fuchsia-100 text-fuchsia-900',
+  partial: 'bg-amber-100 text-amber-900',
+  none: 'bg-stone-100 text-stone-600',
+}
+
+const COVERAGE_TITLES: Record<InstagramCoverage, string> = {
+  full: 'Its Instagram hashtag was searched in full.',
+  partial: 'The Instagram search stopped early, so only some posts were read.',
+  none: 'No Instagram posts were read for this restaurant.',
+}
+
+/** How much Instagram evidence a restaurant has: full, partial or none. */
+export function InstagramCoverageChip({ coverage }: { coverage: InstagramCoverage }) {
+  return (
+    <span
+      title={COVERAGE_TITLES[coverage]}
+      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${COVERAGE_STYLES[coverage]}`}
+    >
+      {coverage}
+    </span>
+  )
 }
 
 export function ConfidenceBadge({ confidence }: { confidence: ConfidenceLabel }) {

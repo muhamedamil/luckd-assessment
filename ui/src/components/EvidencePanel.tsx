@@ -83,15 +83,25 @@ export function EvidencePanel({ searchId, restaurantId, restaurantName, onClose 
   })
   const view = chosenView.restaurantId === restaurantId ? chosenView.view : 'all'
   const setView = (next: MentionView) => setChosenView({ restaurantId, view: next })
+  const [chosenPlatform, setChosenPlatform] = useState<{
+    restaurantId: string
+    platform: PlatformFilter
+  }>({ restaurantId, platform: 'all' })
+  const platform = chosenPlatform.restaurantId === restaurantId ? chosenPlatform.platform : 'all'
+  const setPlatform = (next: PlatformFilter) =>
+    setChosenPlatform({ restaurantId, platform: next })
 
   useEffect(() => {
     headingRef.current?.focus()
   }, [restaurantId])
 
   // A citation shows the "All" view (the only one with mention anchors)
-  // before scrolling, so the cited mention is on the page.
+  // on every platform before scrolling, so the cited mention is on the page.
   const showCitedMention = (mentionId: string) => {
-    flushSync(() => setView('all'))
+    flushSync(() => {
+      setView('all')
+      setPlatform('all')
+    })
     const card = document.getElementById(`mention-${mentionId}`)
     card?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     card?.focus({ preventScroll: true })
@@ -148,7 +158,13 @@ export function EvidencePanel({ searchId, restaurantId, restaurantName, onClose 
             ) : (
               <p className="mb-4 text-sm text-muted">This restaurant has not been scored yet.</p>
             )}
-            <MentionList mentions={evidence.mentions} view={view} onViewChange={setView} />
+            <MentionList
+              mentions={evidence.mentions}
+              view={view}
+              onViewChange={setView}
+              platform={platform}
+              onPlatformChange={setPlatform}
+            />
           </>
         )}
       </div>
@@ -315,24 +331,37 @@ function CitedText({
 }
 
 type MentionView = 'all' | Reading
+type PlatformFilter = 'all' | 'reddit' | 'instagram'
+
+const PLATFORM_FILTERS: { key: PlatformFilter; label: string }[] = [
+  { key: 'all', label: 'All platforms' },
+  { key: 'reddit', label: 'Reddit' },
+  { key: 'instagram', label: 'Instagram' },
+]
 
 function MentionList({
-  mentions,
+  mentions: allMentions,
   view,
   onViewChange: setView,
+  platform,
+  onPlatformChange: setPlatform,
 }: {
   mentions: Mention[]
   view: MentionView
   onViewChange: (view: MentionView) => void
+  platform: PlatformFilter
+  onPlatformChange: (platform: PlatformFilter) => void
 }) {
   const [showExcluded, setShowExcluded] = useState(false)
-  if (mentions.length === 0) {
+  if (allMentions.length === 0) {
     return (
       <p className="text-sm text-muted">
         No mentions have been collected for this restaurant yet.
       </p>
     )
   }
+  const mentions =
+    platform === 'all' ? allMentions : allMentions.filter((mention) => mention.platform === platform)
   const counted = mentions.filter((mention) => mention.exclusion_reason === null)
   const excluded = mentions.filter((mention) => mention.exclusion_reason !== null)
   const views: { key: MentionView; label: string; count: number }[] = [
@@ -345,6 +374,27 @@ function MentionList({
   ]
   return (
     <>
+      <div role="group" aria-label="Platform" className="mb-2 flex flex-wrap gap-1">
+        {PLATFORM_FILTERS.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            aria-pressed={platform === option.key}
+            onClick={() => setPlatform(option.key)}
+            className={`rounded-full border px-3 py-1 text-xs focus:outline-2 focus:outline-accent ${
+              platform === option.key
+                ? 'border-accent bg-accent/10 text-ink'
+                : 'border-line text-muted hover:text-ink'
+            }`}
+          >
+            {option.label} (
+            {option.key === 'all'
+              ? allMentions.length
+              : allMentions.filter((mention) => mention.platform === option.key).length}
+            )
+          </button>
+        ))}
+      </div>
       <div role="group" aria-label="Show mentions" className="mb-3 flex flex-wrap gap-1">
         {views.map((option) => (
           <button

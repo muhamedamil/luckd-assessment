@@ -13,6 +13,8 @@ const COUNT_LABELS: Record<string, string> = {
   restaurants_collected: 'restaurants searched by name',
   mentions_collected: 'mentions collected',
   restaurants_reused: 'restaurants reused',
+  instagram_posts: 'Instagram posts read',
+  instagram_mentions: 'Instagram mentions collected',
   mentions_kept: 'mentions kept after cleaning',
   mentions_excluded: 'mentions excluded (promos, duplicates, …)',
   mentions_scored: 'mentions scored',
