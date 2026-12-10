@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from backend.ai.gemini import AiClient
 from backend.ai.prompts import load_prompt
 from backend.frozen_lists import FrozenListRepository
+from backend.instagram.client import ApifyClient
 from backend.mentions import MentionRepository
 from backend.pipeline import Stage
 from backend.reddit.client import RedditClient
@@ -38,13 +39,15 @@ class StageStores:
 def default_stages(
     ai_client: AiClient,
     reddit_client: RedditClient,
+    apify_client: ApifyClient,
     settings: Settings,
     stores: StageStores,
 ) -> list[Stage]:
     """Return the eight stages of a run in execution order.
 
-    Stages make their AI calls through `ai_client` and their Reddit
-    requests through `reddit_client`, and keep their output in `stores`.
+    Stages make their AI calls through `ai_client`, their Reddit
+    requests through `reddit_client` and their Instagram scrape through
+    `apify_client`, and keep their output in `stores`.
     """
 
     return [
@@ -88,6 +91,8 @@ def default_stages(
                 settings.collection,
                 settings.author_hash_salt,
                 stores.mentions,
+                apify_client,
+                settings.instagram,
             ),
         ),
         Stage(

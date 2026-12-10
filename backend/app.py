@@ -31,6 +31,7 @@ from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
 from backend.current_results import current_results
 from backend.frozen_lists import FrozenListRepository
+from backend.instagram.client import ApifyClient, HttpApifyClient
 from backend.mentions import MentionRepository, StoredMention
 from backend.pipeline import Stage, stage_descriptions
 from backend.reddit.client import PrawRedditClient, RedditClient
@@ -58,6 +59,7 @@ def create_app(
     start_worker: bool = True,
     ai_client: AiClient | None = None,
     reddit_client: RedditClient | None = None,
+    apify_client: ApifyClient | None = None,
 ) -> FastAPI:
     """Build the app; tests pass fakes and drive the worker themselves."""
     resolved_clock = clock or SystemClock()
@@ -79,6 +81,12 @@ def create_app(
         resolved_stages = stages or default_stages(
             ai_client or _gemini_client(resolved_settings),
             reddit_client or PrawRedditClient(resolved_settings.reddit),
+            apify_client
+            or HttpApifyClient(
+                resolved_settings.instagram,
+                resolved_settings.services["apify"].timeout_seconds or 300,
+                resolved_clock,
+            ),
             resolved_settings,
             stores,
         )

@@ -1,4 +1,4 @@
-"""Stage S5 (Reddit part): collect each frozen restaurant's mentions by name."""
+"""Stage S5: collect each frozen restaurant's mentions from Reddit, then Instagram."""
 
 import logging
 from datetime import datetime, timedelta
@@ -7,13 +7,15 @@ from uuid import UUID
 from backend.collection.mentions import collect_mentions
 from backend.collection.queries import is_common_word_name, name_search_queries
 from backend.core.errors import UserFacingError
+from backend.instagram.client import ApifyClient
 from backend.mentions import CollectionTarget, MentionRepository
 from backend.pipeline import StageContext, StageFunction, StageResult
 from backend.reddit.client import RedditClient
 from backend.reddit.listings import Thread, ThreadSummary
 from backend.reddit.reader import RedditReader
-from backend.settings import CollectionSettings, RedditSettings
+from backend.settings import CollectionSettings, InstagramSettings, RedditSettings
 from backend.stages.broad_pass import select_threads
+from backend.stages.instagram_pass import run_instagram_pass
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +48,10 @@ def collect_stage(
     settings: CollectionSettings,
     author_hash_salt: str | None,
     mentions: MentionRepository,
+    apify_client: ApifyClient,
+    instagram_settings: InstagramSettings,
 ) -> StageFunction:
-    """Build stage S5's Reddit collection around `client`."""
+    """Build stage S5 around the Reddit `client` and `apify_client`."""
 
     def collect(context: StageContext) -> StageResult:
         if author_hash_salt is None:
@@ -112,7 +116,22 @@ def collect_stage(
                 len(found),
             )
             context.record_progress(counts(done))
-        return StageResult(counts=counts(len(to_collect)))
+        context.stop_if_cancelled()
+        instagram = run_instagram_pass(
+            context,
+            apify_client,
+            instagram_settings,
+            settings,
+            author_hash_salt,
+            mentions,
+            to_collect,
+        )
+        return StageResult(
+            counts={
+                **counts(len(to_collect)),
+                **instagram.counts(instagram_settings.actor_id),
+            }
+        )
 
     return collect
 
