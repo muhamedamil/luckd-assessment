@@ -3,6 +3,7 @@
 import logging
 import random
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any, TypeVar
 from uuid import UUID
 
@@ -35,7 +36,8 @@ class RedditReader:
     Every request is cached, budgeted and throttled by the `reddit`
     guarded service, so asking again costs nothing. A 5xx or network
     failure is retried with exponential backoff and jitter; each retry is
-    a new guarded request, so it is counted and throttled too.
+    a new guarded request, so it is counted and throttled too. With
+    `max_age`, a cached response older than that is fetched again.
     """
 
     def __init__(
@@ -45,15 +47,22 @@ class RedditReader:
         settings: RedditSettings,
         clock: Clock,
         jitter: Callable[[], float] = random.random,
+        max_age: timedelta | None = None,
     ) -> None:
         self._service = service
         self._client = client
         self._settings = settings
         self._clock = clock
         self._jitter = jitter
+        self._max_age = max_age
 
-    def search(self, search_id: UUID, query: str) -> list[ThreadSummary]:
-        """Search the configured subreddits at once, by relevance, all time."""
+    def search(
+        self, search_id: UUID, query: str, limit: int | None = None
+    ) -> list[ThreadSummary]:
+        """Search the configured subreddits at once, by relevance, all time.
+
+        Asks for `limit` results, or `search_results_per_query` if unset.
+        """
         subreddits = "+".join(self._settings.subreddits)
         return self._get(
             search_id,
@@ -64,7 +73,7 @@ class RedditReader:
                 "sort": "relevance",
                 "t": "all",
                 "type": "link",
-                "limit": self._settings.search_results_per_query,
+                "limit": limit or self._settings.search_results_per_query,
                 "raw_json": 1,
             },
             parse_search_results,
@@ -136,6 +145,7 @@ class RedditReader:
                     search_id,
                     signature,
                     lambda: parse(self._client.get(path, params)),
+                    max_age=self._max_age,
                 )
             except RedditServerError as error:
                 if attempt == retries:

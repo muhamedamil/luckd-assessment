@@ -3,6 +3,7 @@
 import logging
 import threading
 from collections.abc import Callable, Mapping
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -57,8 +58,13 @@ class GuardedService:
         signature: Mapping[str, Any],
         perform: Callable[[], Any],
         cost: float = 1.0,
+        max_age: timedelta | None = None,
     ) -> Any:
         """Return the response for `signature`, calling `perform` only on a miss.
+
+        With `max_age`, a cached response older than that is a miss, and
+        the fresh response replaces it; without, a cached response is
+        reused forever.
 
         `perform` must return JSON-serializable data and raise
         `RateLimitedError` on a 429; a `ServerBusyError` is retried after
@@ -66,7 +72,8 @@ class GuardedService:
         uncached.
         """
         key = cache_key(self._limits.name, signature)
-        cached = self._cache.get(key)
+        stored_since = None if max_age is None else self._clock.now() - max_age
+        cached = self._cache.get(key, stored_since)
         if cached is not None:
             logger.debug("service=%s search=%s cache hit", self._limits.name, search_id)
             return cached

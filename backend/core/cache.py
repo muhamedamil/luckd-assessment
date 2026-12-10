@@ -37,23 +37,32 @@ class ResponseCache:
     def __init__(self, pool: ConnectionPool) -> None:
         self._pool = pool
 
-    def get(self, key: str) -> Any | None:
+    def get(self, key: str, stored_since: datetime | None = None) -> Any | None:
         """Return the cached response, or None on a miss.
 
-        A JSON `null` response is indistinguishable from a miss, which is
-        fine: no service returns a bare null worth caching.
+        With `stored_since`, an entry stored before then counts as a miss,
+        so the caller asks again for fresh data. A JSON `null` response is
+        indistinguishable from a miss, which is fine: no service returns a
+        bare null worth caching.
         """
         with self._pool.connection() as conn:
             row = conn.execute(
-                "select response from api_cache where cache_key = %s", (key,)
+                "select response from api_cache where cache_key = %s"
+                " and (%s::timestamptz is null or created_at >= %s)",
+                (key, stored_since, stored_since),
             ).fetchone()
         return row[0] if row is not None else None
 
     def put(self, key: str, service: str, response: Any, stored_at: datetime) -> None:
-        """Store a successful response; an existing entry is kept as is."""
+        """Store a successful response.
+
+        An existing entry is only there when it was too old for the caller,
+        so the fresh response replaces it.
+        """
         with self._pool.connection() as conn:
             conn.execute(
                 "insert into api_cache (cache_key, service, response, created_at)"
-                " values (%s, %s, %s, %s) on conflict (cache_key) do nothing",
+                " values (%s, %s, %s, %s) on conflict (cache_key) do update"
+                " set response = excluded.response, created_at = excluded.created_at",
                 (key, service, Jsonb(response), stored_at),
             )
