@@ -61,7 +61,9 @@ class GuardedService:
         """Return the response for `signature`, calling `perform` only on a miss.
 
         `perform` must return JSON-serializable data and raise
-        `RateLimitedError` on a 429. Any other error propagates uncached.
+        `RateLimitedError` on a 429; a `ServerBusyError` is retried after
+        the service's server-error waits. Any other error propagates
+        uncached.
         """
         key = cache_key(self._limits.name, signature)
         cached = self._cache.get(key)
@@ -77,7 +79,11 @@ class GuardedService:
                 return perform()
 
         response = call_with_backoff(
-            self._limits.name, attempt, self._limits.backoff_seconds_on_429, self._clock
+            self._limits.name,
+            attempt,
+            self._limits.backoff_seconds_on_429,
+            self._clock,
+            self._limits.backoff_seconds_on_server_error,
         )
         self._cache.put(key, self._limits.name, response, self._clock.now())
         logger.info("service=%s search=%s call made", self._limits.name, search_id)

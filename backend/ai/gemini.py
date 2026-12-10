@@ -7,7 +7,7 @@ from typing import Any, Protocol
 import httpx2
 
 from backend.core.errors import UserFacingError
-from backend.core.rate_limiter import RateLimitedError
+from backend.core.rate_limiter import RateLimitedError, ServerBusyError
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,10 @@ MISSING_KEY_NOTE = (
 
 class AiUnavailableError(UserFacingError):
     """The AI service is missing a key, unreachable or answered an error."""
+
+
+class AiServerBusyError(AiUnavailableError, ServerBusyError):
+    """Gemini answered 5xx or the connection failed; worth retrying."""
 
 
 class AiResponseError(UserFacingError):
@@ -94,11 +98,15 @@ class GeminiClient:
                 json=_request_body(instructions, user_input),
             )
         except httpx2.HTTPError as error:
-            raise AiUnavailableError(
+            raise AiServerBusyError(
                 AI_UNAVAILABLE_NOTE, f"Gemini request failed: {type(error).__name__}"
             ) from error
         if response.status_code == 429:
             raise RateLimitedError("gemini answered 429")
+        if response.status_code >= 500:
+            raise AiServerBusyError(
+                AI_UNAVAILABLE_NOTE, f"Gemini answered HTTP {response.status_code}"
+            )
         if response.status_code >= 400:
             # The body can echo the request, so only the status is logged.
             raise AiUnavailableError(

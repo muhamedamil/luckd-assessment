@@ -16,6 +16,15 @@ class RateLimitedError(Exception):
     """Raised by a client when the service answers 429 Too Many Requests."""
 
 
+class ServerBusyError(Exception):
+    """Raised by a client when the service is briefly unavailable.
+
+    For example HTTP 503 "model overloaded" or a dropped connection: worth
+    retrying after a wait. Clients raise a subclass that also says what to
+    tell the user, which propagates once every retry has failed.
+    """
+
+
 class RateLimitExhaustedError(Exception):
     """Raised when a service still answers 429 after the whole backoff."""
 
@@ -72,25 +81,40 @@ def call_with_backoff(
     perform: Callable[[], T],
     backoff_seconds: Sequence[float],
     clock: Clock,
+    busy_backoff_seconds: Sequence[float] = (),
 ) -> T:
     """Run `perform`, waiting through `backoff_seconds` on each 429.
 
+    A `ServerBusyError` is retried separately, waiting through
+    `busy_backoff_seconds`; the two sequences do not use each other's
+    waits.
+
     Raises:
         RateLimitExhaustedError: if the last attempt is still rate limited.
+        ServerBusyError: the last one, if the service stays unavailable.
     """
+    rate_limit_waits = list(backoff_seconds)
+    busy_waits = list(busy_backoff_seconds)
     attempts = 0
-    for delay in [*backoff_seconds, None]:
+    while True:
         attempts += 1
         try:
             return perform()
         except RateLimitedError:
-            if delay is None:
-                break
-            logger.warning(
-                "service=%s rate limited; backing off %.0fs (attempt %d)",
-                service,
-                delay,
-                attempts,
-            )
-            clock.sleep(delay)
-    raise RateLimitExhaustedError(service, attempts)
+            if not rate_limit_waits:
+                raise RateLimitExhaustedError(service, attempts) from None
+            delay = rate_limit_waits.pop(0)
+            reason = "rate limited"
+        except ServerBusyError as busy:
+            if not busy_waits:
+                raise
+            delay = busy_waits.pop(0)
+            reason = f"unavailable ({busy})"
+        logger.warning(
+            "service=%s %s; backing off %.0fs (attempt %d)",
+            service,
+            reason,
+            delay,
+            attempts,
+        )
+        clock.sleep(delay)

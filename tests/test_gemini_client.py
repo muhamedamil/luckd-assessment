@@ -6,7 +6,7 @@ import httpx2
 import pytest
 
 from backend.ai.gemini import AiResponseError, AiUnavailableError, GeminiClient
-from backend.core.rate_limiter import RateLimitedError
+from backend.core.rate_limiter import RateLimitedError, ServerBusyError
 from tests.gemini_fixtures import recorded_response
 
 
@@ -79,6 +79,17 @@ def test_a_server_error_becomes_a_plain_note() -> None:
 
     assert "503" in unavailable.value.detail
     assert "503" not in unavailable.value.note
+    # Worth retrying: the guarded call backs off before giving up.
+    assert isinstance(unavailable.value, ServerBusyError)
+
+
+def test_a_client_error_is_not_retried() -> None:
+    client = _client_answering(400, {"error": {"code": 400}})
+
+    with pytest.raises(AiUnavailableError) as unavailable:
+        client.generate_json("Decide the scope.", "{}")
+
+    assert not isinstance(unavailable.value, ServerBusyError)
 
 
 def test_a_missing_api_key_says_what_to_set_without_calling() -> None:

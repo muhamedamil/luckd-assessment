@@ -60,6 +60,9 @@ external_calls:
       timeout_seconds: 60
       day_resets_in: America/Los_Angeles
       backoff_seconds_on_429: [30, 60, 120]
+      # A 5xx ("model overloaded") or dropped connection is retried after
+      # these waits before the search fails; each retry counts as a call.
+      backoff_seconds_on_server_error: [10, 30, 60]
     reddit:
       label: Reddit requests
       usage_unit: requests

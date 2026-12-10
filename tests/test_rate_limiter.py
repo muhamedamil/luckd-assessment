@@ -7,6 +7,7 @@ import pytest
 from backend.core.rate_limiter import (
     RateLimitedError,
     RateLimitExhaustedError,
+    ServerBusyError,
     TokenBucket,
     call_with_backoff,
 )
@@ -79,3 +80,39 @@ def test_persistent_429_waits_30_60_120_then_gives_up() -> None:
 
     assert clock.sleeps == [30, 60, 120]
     assert raised.value.attempts == 4
+
+
+def _busy_then_ok(times: int) -> Callable[[], str]:
+    """Return a call that is unavailable `times` times, then succeeds."""
+    attempts = 0
+
+    def perform() -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts <= times:
+            raise ServerBusyError("503")
+        return "ok"
+
+    return perform
+
+
+def test_an_unavailable_service_is_retried_after_its_own_waits() -> None:
+    clock = FakeClock()
+
+    result = call_with_backoff(
+        "gemini", _busy_then_ok(times=2), (30, 60, 120), clock, (10, 30, 60)
+    )
+
+    assert result == "ok"
+    assert clock.sleeps == [10, 30]
+
+
+def test_a_service_still_unavailable_after_every_wait_raises() -> None:
+    clock = FakeClock()
+
+    with pytest.raises(ServerBusyError):
+        call_with_backoff(
+            "gemini", _busy_then_ok(times=10), (30, 60, 120), clock, (10, 30, 60)
+        )
+
+    assert clock.sleeps == [10, 30, 60]

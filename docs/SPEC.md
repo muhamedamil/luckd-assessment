@@ -186,7 +186,7 @@ All numeric limits live in one settings file.
 | Service | Internal cap | At cap |
 |---|---|---|
 | Reddit (official API via PRAW) | 60 requests per minute, honoring rate-limit headers; 5 retries with exponential backoff and jitter on 5xx | Wait inside the run; never rotate accounts, apps or IPs |
-| Gemini free tier | 8 requests per minute; 400 requests per day (resets midnight Pacific); on 429 back off 30s, 60s, 120s | Pause the search until the reset |
+| Gemini free tier | 8 requests per minute; 400 requests per day (resets midnight Pacific); on 429 back off 30s, 60s, 120s; on 5xx or a dropped connection retry after 10s, 30s, 60s, each retry counted | Pause the search until the reset |
 | Apify free plan | $0.50 per search; $3.50 total; 5-minute timeout | Skip Instagram for the rest of the search; mark coverage |
 
 - Limiters are token buckets per service. Usage counters persist in the database per service and day. Cache keys are a hash of service, model, prompt version and input for AI calls, and the request signature for Reddit and Apify. Failed calls are never cached. At most 3 concurrent requests within a run.

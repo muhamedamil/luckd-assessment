@@ -35,6 +35,7 @@ class ServiceLimits:
     total_cap: float | None = None
     timeout_seconds: float | None = None
     backoff_seconds_on_429: tuple[float, ...] = ()
+    backoff_seconds_on_server_error: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -150,6 +151,9 @@ def _parse_service_limits(name: str, raw: dict[str, Any]) -> ServiceLimits:
             timeout_seconds=_optional_float(raw.get("timeout_seconds")),
             backoff_seconds_on_429=tuple(
                 float(delay) for delay in raw.get("backoff_seconds_on_429", [])
+            ),
+            backoff_seconds_on_server_error=tuple(
+                float(delay) for delay in raw.get("backoff_seconds_on_server_error", [])
             ),
         )
     except (KeyError, TypeError, ValueError) as error:
