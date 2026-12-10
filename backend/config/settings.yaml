@@ -80,6 +80,28 @@ collection:
   # What a comment replies to (its thread's title and post), cut to this.
   parent_context_chars: 300
 
+# Stage S5 (deep collection), Instagram part: one Apify run per search.
+instagram:
+  # The official Apify Instagram Hashtag Scraper and the build it runs.
+  # The build number actually used is logged and stored on the run.
+  actor_id: apify~instagram-hashtag-scraper
+  actor_build: latest
+  # The highest-ranked frozen restaurants not reused get one hashtag each.
+  restaurants_per_search: 10
+  posts_per_hashtag: 15
+  results_type: posts
+  # Added to the hashtag of a one-word or common-word name ("toitbangalore").
+  city_hashtag_suffix: bangalore
+  # What one run is charged against the Apify caps before it starts, and
+  # passed to Apify as the run's spending limit: the start fee plus the
+  # price per post times the posts asked for. Free-plan price, $2.60 per
+  # 1,000 results, from the actor's page (2026-12); the pilot checks it.
+  price_per_result_usd: 0.0026
+  run_start_usd: 0.0
+  # Apify holds each status request open this long waiting for the run
+  # to finish (its maximum is 60).
+  poll_wait_seconds: 60
+
 # Stage S6 (cleaning).
 cleaning:
   # Two texts about one restaurant whose word sets overlap at least this

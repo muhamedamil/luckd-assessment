@@ -88,6 +88,26 @@ class CollectionSettings:
 
 
 @dataclass(frozen=True)
+class InstagramSettings:
+    """How S5's Instagram pass calls the Apify hashtag scraper.
+
+    `apify_token` is None when unset: the app still starts, and the
+    Instagram pass is skipped with coverage `none`.
+    """
+
+    apify_token: str | None
+    actor_id: str
+    actor_build: str
+    restaurants_per_search: int
+    posts_per_hashtag: int
+    results_type: str
+    city_hashtag_suffix: str
+    price_per_result_usd: float
+    run_start_usd: float
+    poll_wait_seconds: int
+
+
+@dataclass(frozen=True)
 class CleaningSettings:
     """Stage S6 limits; see settings.yaml for what each one means."""
 
@@ -147,6 +167,7 @@ class Settings:
     reddit: RedditSettings
     discovery: DiscoverySettings
     collection: CollectionSettings
+    instagram: InstagramSettings
     cleaning: CleaningSettings
     scoring: ScoringSettings
     # Salt for hashing author handles; None when unset, and a search that
@@ -189,6 +210,7 @@ def load_settings(database_url: str | None = None) -> Settings:
         reddit=_parse_reddit_settings(config["reddit"]),
         discovery=_parse_discovery_settings(config["discovery"]),
         collection=_parse_collection_settings(config["collection"]),
+        instagram=_parse_instagram_settings(config["instagram"]),
         cleaning=_parse_cleaning_settings(config["cleaning"]),
         scoring=_parse_scoring_settings(config["scoring"]),
         author_hash_salt=os.environ.get("AUTHOR_HASH_SALT") or None,
@@ -291,6 +313,26 @@ def _parse_collection_settings(raw: dict[str, Any]) -> CollectionSettings:
     except (KeyError, TypeError, ValueError) as error:
         raise SettingsError(
             f"Invalid collection settings in settings.yaml: {error}"
+        ) from error
+
+
+def _parse_instagram_settings(raw: dict[str, Any]) -> InstagramSettings:
+    try:
+        return InstagramSettings(
+            apify_token=os.environ.get("APIFY_TOKEN") or None,
+            actor_id=str(raw["actor_id"]),
+            actor_build=str(raw["actor_build"]),
+            restaurants_per_search=int(raw["restaurants_per_search"]),
+            posts_per_hashtag=int(raw["posts_per_hashtag"]),
+            results_type=str(raw["results_type"]),
+            city_hashtag_suffix=str(raw["city_hashtag_suffix"]),
+            price_per_result_usd=float(raw["price_per_result_usd"]),
+            run_start_usd=float(raw["run_start_usd"]),
+            poll_wait_seconds=int(raw["poll_wait_seconds"]),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid instagram settings in settings.yaml: {error}"
         ) from error
 
 
