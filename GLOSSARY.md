@@ -56,15 +56,30 @@ A mention kept as evidence but given no weight, with a stated reason (promo, dup
 A dimension a restaurant is scored on: quality, taste or value.
 _Avoid_: Category, dimension
 
+**Overall reading**:
+A mention's verdict on the restaurant as a whole ("go here", "overhyped"), read and scored like an aspect but never blended into the headline; it is the headline only when no aspect has enough evidence.
+_Avoid_: Overall aspect, general sentiment
+
 **Evidence span**:
-The exact phrase inside a mention that justifies its sentiment on one aspect.
+The exact phrase inside a mention that justifies its sentiment on one aspect or its overall reading.
 _Avoid_: Quote, excerpt
 
 **Confidence label**:
 How far a score can be trusted given how much independent evidence backs it: high, medium, low, or insufficient.
 
+**Headline basis**:
+The aspects a headline blends, or "overall" when it is the overall reading's score; it decides the restaurant's ranking tier.
+
 **Not enough evidence**:
-What a restaurant or aspect shows instead of a number when its confidence label is insufficient.
+What a restaurant or aspect has instead of a number when its confidence label is insufficient. It is shown as its evidence note, or failing that as which way its few opinions lean and how many people gave them, never as a score.
+
+**Evidence note**:
+One cited phrase on what the few opinions about an aspect or overall reading with not enough evidence say, stating how many people gave them ("2 people found it overpriced"); shown instead of a score.
+_Avoid_: Lean, hint
+
+**Evidence summary**:
+One to three cited sentences on what the mentions say about a restaurant with not enough evidence for a headline, shown instead of a score.
+_Avoid_: Explanation (that is the cited reasoning behind a score)
 
 **Instagram coverage**:
 Whether a restaurant's Instagram evidence is full, partial or none.
