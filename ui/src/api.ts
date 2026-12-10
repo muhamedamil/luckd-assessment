@@ -59,6 +59,8 @@ export interface SearchDetail {
   stages: StageDescription[]
   stages_completed: number
   counts: Record<string, number>
+  /** Searches ahead of this one; set only while it is queued. */
+  queue_position: number | null
   status_note: string | null
   resume_at: string | null
   created_at: string
@@ -104,6 +106,9 @@ async function describeError(response: Response): Promise<string> {
   if (response.status === 404) {
     return 'That search no longer exists.'
   }
+  if (response.status === 409) {
+    return 'This search changed in the meantime. Its latest state is shown.'
+  }
   return 'The app could not reach its backend. Is it running?'
 }
 
@@ -112,6 +117,25 @@ export function createSearch(query: string): Promise<{ search_id: string; reused
     method: 'POST',
     body: JSON.stringify({ query }),
   })
+}
+
+export function cancelSearch(searchId: string): Promise<SearchDetail> {
+  return requestJson(`/api/searches/${encodeURIComponent(searchId)}/cancel`, { method: 'POST' })
+}
+
+export function retrySearch(searchId: string): Promise<SearchDetail> {
+  return requestJson(`/api/searches/${encodeURIComponent(searchId)}/retry`, { method: 'POST' })
+}
+
+export function runSearchAgain(searchId: string): Promise<{ search_id: string; reused: boolean }> {
+  return requestJson(`/api/searches/${encodeURIComponent(searchId)}/run-again`, {
+    method: 'POST',
+  })
+}
+
+/** Same normalization as the backend: lowercase, trimmed, inner whitespace collapsed. */
+export function normalizeQuery(query: string): string {
+  return query.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
 export function listSearches(): Promise<SearchSummary[]> {

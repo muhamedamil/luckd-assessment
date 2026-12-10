@@ -1,17 +1,20 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
-import type { SearchDetail } from '../api'
+import { runSearchAgain, type SearchDetail } from '../api'
 import { useSearch } from '../hooks'
 import { ProgressCard } from './ProgressCard'
 import { ResultsTable } from './ResultsTable'
 
 interface SearchViewProps {
   searchId: string
+  /** True when this search was reopened for an identical question. */
+  reused: boolean
   onStatusChange: () => void
+  onOpenSearch: (searchId: string) => void
 }
 
-export function SearchView({ searchId, onStatusChange }: SearchViewProps) {
-  const { search, error } = useSearch(searchId)
+export function SearchView({ searchId, reused, onStatusChange, onOpenSearch }: SearchViewProps) {
+  const { search, error, reload } = useSearch(searchId)
   const status = search?.status
 
   // Keep the sidebar's status marker in step with this search.
@@ -32,14 +35,69 @@ export function SearchView({ searchId, onStatusChange }: SearchViewProps) {
         <p className="text-xs uppercase tracking-wide text-muted">Search</p>
         <h2 className="font-serif text-2xl text-ink">{search.query}</h2>
       </header>
-      <SearchBody search={search} />
+      {reused && search.status === 'completed' && (
+        <ReusedNotice search={search} onOpenSearch={onOpenSearch} />
+      )}
+      <SearchBody search={search} onChanged={reload} />
     </div>
   )
 }
 
-function SearchBody({ search }: { search: SearchDetail }) {
+function ReusedNotice({
+  search,
+  onOpenSearch,
+}: {
+  search: SearchDetail
+  onOpenSearch: (searchId: string) => void
+}) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const runAgain = async () => {
+    setPending(true)
+    setError(null)
+    try {
+      const created = await runSearchAgain(search.id)
+      onOpenSearch(created.search_id)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not start a new search.')
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-ink">
+      <span>
+        {resultsAgeLabel(search.finished_at)} You asked this recently, so these results were reused
+        instead of spending quota on a new run.
+      </span>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => void runAgain()}
+        className="rounded-lg border border-line bg-white px-3 py-1 font-medium hover:bg-paper focus:outline-2 focus:outline-accent disabled:opacity-40"
+      >
+        {pending ? 'Starting…' : 'Run again'}
+      </button>
+      {error && (
+        <span role="alert" className="text-accent">
+          {error}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function resultsAgeLabel(finishedAt: string | null): string {
+  if (!finishedAt) return 'Earlier results.'
+  const days = Math.floor((Date.now() - Date.parse(finishedAt)) / 86_400_000)
+  if (days <= 0) return 'Results from earlier today.'
+  return days === 1 ? 'Results from 1 day ago.' : `Results from ${days} days ago.`
+}
+
+function SearchBody({ search, onChanged }: { search: SearchDetail; onChanged: () => void }) {
   if (search.status !== 'completed') {
-    return <ProgressCard search={search} />
+    return <ProgressCard search={search} onChanged={onChanged} />
   }
   if (search.outcome !== 'results' || !search.result_snapshot) {
     return (

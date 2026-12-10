@@ -1,4 +1,6 @@
-import { isActive, type SearchDetail } from '../api'
+import { useState } from 'react'
+
+import { cancelSearch, isActive, retrySearch, type SearchDetail } from '../api'
 import { useNow } from '../hooks'
 import { formatElapsed } from '../results'
 
@@ -18,7 +20,13 @@ const FREE_TIER_NOTICE =
   'This app runs on free API tiers with strict rate limits, so a new search can take ' +
   '10-15 minutes. You can leave this page and come back; the search keeps running.'
 
-export function ProgressCard({ search }: { search: SearchDetail }) {
+interface ProgressCardProps {
+  search: SearchDetail
+  /** Called after Cancel or Retry so the view reloads the search. */
+  onChanged: () => void
+}
+
+export function ProgressCard({ search, onChanged }: ProgressCardProps) {
   const active = isActive(search.status)
   const now = useNow(active)
   const elapsedUntil = search.finished_at ? Date.parse(search.finished_at) : now
@@ -33,6 +41,10 @@ export function ProgressCard({ search }: { search: SearchDetail }) {
           </span>
         )}
       </div>
+
+      {search.status === 'queued' && search.queue_position !== null && (
+        <p className="mt-3 text-sm text-muted">{queueMessage(search.queue_position)}</p>
+      )}
 
       {search.status_note && (
         <p role="status" className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-ink">
@@ -73,8 +85,68 @@ export function ProgressCard({ search }: { search: SearchDetail }) {
       <CountsList counts={search.counts} />
 
       {active && <p className="mt-5 text-xs text-muted">{FREE_TIER_NOTICE}</p>}
+
+      <SearchActions search={search} onChanged={onChanged} />
     </section>
   )
+}
+
+/** Cancel for an active search, Retry for a failed one. */
+function SearchActions({ search, onChanged }: ProgressCardProps) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const act = async (action: (searchId: string) => Promise<unknown>) => {
+    setPending(true)
+    setError(null)
+    try {
+      await action(search.id)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'That did not work. Try again.')
+    } finally {
+      setPending(false)
+      onChanged()
+    }
+  }
+
+  const canCancel = isActive(search.status)
+  const canRetry = search.status === 'failed'
+  if (!canCancel && !canRetry) return null
+
+  return (
+    <div className="mt-5 flex items-center gap-3">
+      {canRetry && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void act(retrySearch)}
+          className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white focus:outline-2 focus:outline-accent disabled:opacity-40"
+        >
+          {pending ? 'Retrying…' : 'Retry'}
+        </button>
+      )}
+      {canCancel && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void act(cancelSearch)}
+          className="rounded-lg border border-line px-4 py-2 text-sm text-ink hover:bg-paper focus:outline-2 focus:outline-accent disabled:opacity-40"
+        >
+          {pending ? 'Cancelling…' : 'Cancel search'}
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-accent">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function queueMessage(ahead: number): string {
+  if (ahead === 0) return 'Your search is next in line.'
+  return ahead === 1 ? '1 search ahead of yours.' : `${ahead} searches ahead of yours.`
 }
 
 function CountsList({ counts }: { counts: Record<string, number> }) {

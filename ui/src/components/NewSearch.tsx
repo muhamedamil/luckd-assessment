@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
-import { createSearch } from '../api'
+import { createSearch, normalizeQuery, type SearchSummary } from '../api'
 
 const EXAMPLE_QUESTIONS = [
   'best food spots in Indiranagar',
@@ -12,22 +12,31 @@ const EXAMPLE_QUESTIONS = [
 const MAX_QUERY_LENGTH = 200
 
 interface NewSearchProps {
-  onCreated: (searchId: string) => void
+  /** Searches still queued, running or paused; the same question cannot be sent again. */
+  activeSearches: SearchSummary[]
+  onOpenSearch: (searchId: string) => void
+  onCreated: (searchId: string, reused: boolean) => void
 }
 
-export function NewSearch({ onCreated }: NewSearchProps) {
+export function NewSearch({ activeSearches, onOpenSearch, onCreated }: NewSearchProps) {
   const [query, setQuery] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const normalized = normalizeQuery(query)
+  const alreadyInProgress = normalized
+    ? activeSearches.find((search) => normalizeQuery(search.query) === normalized)
+    : undefined
+  const canSubmit = normalized.length > 0 && !submitting && !alreadyInProgress
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!query.trim() || submitting) return
+    if (!canSubmit) return
     setSubmitting(true)
     setError(null)
     try {
       const created = await createSearch(query)
-      onCreated(created.search_id)
+      onCreated(created.search_id, created.reused)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not start the search.')
     } finally {
@@ -59,12 +68,24 @@ export function NewSearch({ onCreated }: NewSearchProps) {
           />
           <button
             type="submit"
-            disabled={!query.trim() || submitting}
+            disabled={!canSubmit}
             className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
             {submitting ? 'Starting…' : 'Search'}
           </button>
         </div>
+        {alreadyInProgress && (
+          <p role="status" className="mt-2 text-sm text-muted">
+            This question is already {alreadyInProgress.status === 'queued' ? 'queued' : 'in progress'}.{' '}
+            <button
+              type="button"
+              onClick={() => onOpenSearch(alreadyInProgress.id)}
+              className="font-medium text-accent underline focus:outline-2 focus:outline-accent"
+            >
+              Open it
+            </button>
+          </p>
+        )}
         {error && (
           <p role="alert" className="mt-2 text-sm text-accent">
             {error}

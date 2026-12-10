@@ -70,9 +70,14 @@ export function useSearchList(): { searches: SearchSummary[]; refresh: () => voi
 }
 
 /** One search; polls every 2 seconds while it is queued, running or paused. */
-export function useSearch(searchId: string): { search: SearchDetail | null; error: string | null } {
+export function useSearch(searchId: string): {
+  search: SearchDetail | null
+  error: string | null
+  reload: () => void
+} {
   const [search, setSearch] = useState<SearchDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -97,9 +102,10 @@ export function useSearch(searchId: string): { search: SearchDetail | null; erro
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [searchId])
+  }, [searchId, version])
 
-  return { search, error }
+  const reload = useCallback(() => setVersion((value) => value + 1), [])
+  return { search, error, reload }
 }
 
 /** Current time that ticks every second, for elapsed-time displays. */
