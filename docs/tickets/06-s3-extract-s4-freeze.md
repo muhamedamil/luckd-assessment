@@ -4,14 +4,31 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Thread text sent to Gemini in batches of about 35K input tokens; names returned with optional branch or area
-- [ ] Variants fuzzy-merged against this search's candidates and existing restaurants; AI disambiguation only for ambiguous merges; dishes and generic words rejected
-- [ ] Ranking by distinct threads, then distinct authors, then total upvotes; qualifying needs 2 threads and 2 authors; top 18 frozen
-- [ ] Frozen list written once and never changed afterwards
-- [ ] Restaurants are shared across searches (created once, aliases kept)
-- [ ] Fewer than 5 qualifying restaurants completes with outcome `not_enough_discussion`, showing unscored candidates and the "try a broader area or cuisine" message
-- [ ] UI "How were these chosen?" section; results described as "restaurants discussed for this search"
-- [ ] Unit tests: "Meghana", "Meghana's", "Meghana Foods" merge to one restaurant; a dish name is not a restaurant
-- [ ] Seam 1 test: too little discussion completes as `not_enough_discussion`
+- [x] Thread text sent to Gemini in batches of about 35K input tokens; names returned with optional branch or area
+- [x] Variants fuzzy-merged against this search's candidates and existing restaurants; AI disambiguation only for ambiguous merges; dishes and generic words rejected
+- [x] Ranking by distinct threads, then distinct authors, then total upvotes; qualifying needs 2 threads and 2 authors; top 18 frozen
+- [x] Frozen list written once and never changed afterwards
+- [x] Restaurants are shared across searches (created once, aliases kept)
+- [x] Fewer than 5 qualifying restaurants completes with outcome `not_enough_discussion`, showing unscored candidates and the "try a broader area or cuisine" message
+- [x] UI "How were these chosen?" section; results described as "restaurants discussed for this search"
+- [x] Unit tests: "Meghana", "Meghana's", "Meghana Foods" merge to one restaurant; a dish name is not a restaurant
+- [x] Seam 1 test: too little discussion completes as `not_enough_discussion`
+
+## Comments
+
+- Pure logic lives in `backend/discovery/`: `names.py` (name key, dish and generic-word rejection, fuzzy compare with stdlib `difflib`, no new dependency), `merge.py` (`merge_names`, union-find over spellings and stored restaurants, the AI decider injected), `threads.py` (posts and comments as items, ~35K-token batches), `ranking.py` (stats, ranking, qualifying).
+- Matching: names are compared on a key without possessives and business words ("Foods", "Restaurant", "The", "Cafe"). Similarity of 90 or more, or a typo of at most two letters in one word that starts the same ("Tandoori task"/"Tandoori Taal"), merges directly, but only for keys of 10 letters or more; similar shorter names ("Champaca"/"Champak"), similarity 80-90, or one name's words all inside the other's ("Umesh"/"Umesh Refreshments") are ambiguous and go to the `disambiguate_names` prompt, at most 150 pairs in batches of 30, the most discussed first. An unanswered pair stays two restaurants. Two stored restaurants are never merged, and no merge may put two clearly different names in one restaurant unless the AI judged that exact pair: "umesh" judged the same as both "Umesh Refreshments" and "Umesh Dosa Point" joins only the more discussed one. The same rule stops a wrong stored alias from pulling in another restaurant.
+- Names: a description after a spaced dash, slash, bracket or colon is cut off ("Nagarjuna - meals or biryani" gives "Nagarjuna"), and a branch that only names dishes is ignored. A spelling ending in three or more dish words ("Lokesh pav bhaji and vada pav") still counts as evidence but is never stored as an alias or shown as the name.
+- Counting (`backend/discovery/mentions.py`): after merging, every post and comment is scanned for each restaurant's spellings as whole words, because Gemini misses mentions (one run reported Rameshwaram Cafe in 3 of its 7 threads). A one-word spelling under 7 letters ("Toit", "IDC", "Empire") only counts in threads where Gemini cited the restaurant, and a match inside another restaurant's longer name ("Subko" in "Ajji House by Subko") goes to the longer name. Every counted item still contains the name. The display name counts spellings case-insensitively, prefers capitals, and capitalizes a name only seen in lowercase.
+- Rejection: a name made only of dish, cuisine or place-kind words ("Biryani", "Udupi hotel", "filter coffee"), or only of area words ("Indiranagar"), is dropped. "The" is not a generic word, so "The Filter Coffee" survives. "veg" is not either, because of Veg & Veg.
+- Evidence trail: S3 sends each post and comment as `{id, text}` numbered from 1 within the batch, and maps the numbers back to Reddit fullnames (`t3_`/`t1_`); Gemini garbled the Reddit ids themselves ("i47br2" for "t3_1i47br2"). An id that was not sent, or whose text does not contain the name, is dropped (logged as `dropped_ids`), so every thread, author and upvote count traces to a post or comment that names the restaurant. Deleted authors are not counted. Upvotes below 0 count as 0.
+- S3 reads the threads back through `RedditReader.fetch_thread`, all from the cache (a Seam 1 test checks for zero new Reddit calls). Its output goes to `search_candidates` (migration 006) with the model and prompt versions; S3 running again replaces it.
+- S4 creates or updates the shared `restaurants` rows (unique `name_key`, aliases merged) only for frozen restaurants, then writes `search_frozen` once. A trigger rejects any update or delete on `search_frozen`, so it has no `on delete cascade`.
+- `not_enough_discussion` stores the top 18 candidates, unscored and with a `qualifies` flag, in the result snapshot; no restaurants are created.
+- The stub snapshot now returns `{"restaurants": [], "unscored": true}` and the stub S5-S7 counts are 0. The UI shows the frozen list in "How were these chosen?" until ticket 09 adds scores.
+- The fake Gemini picks fixtures per prompt. `extract_names_recorded` and `disambiguate_names_recorded` were written by hand against every recorded Reddit thread, with a script that checked each cited id contains its name. The extraction fixture cites Reddit ids; the fake renumbers them to each batch by matching the sent text. The Indiranagar question gives 115 names, 20 qualifying and 18 frozen in 1 extraction call and 1 disambiguation call.
+- Prompts are at v2 (v1 kept): `extract_names.v2` asks for the name only and uses batch ids; `disambiguate_names.v2` says to keep places apart when unsure. Both answers may also come back as a bare list, which is read as the list field.
+- Gemini 5xx and dropped connections are now retried after 10 s, 30 s and 60 s through the guarded service, each retry counted (`backoff_seconds_on_server_error`; SPEC "External limits" updated with the owner's agreement).
+- Live check on 2026-12-11 against the stored Supabase broad passes (real Gemini, 0 Reddit calls): "best food spots in Indiranagar" froze 18 of 87 qualifying (341 names, 18 dropped ids, text matching added 63 mentions); "best cafes in bangalore" froze 18 of 128 qualifying (542 names, 23 dropped ids, 163 mentions added) through two 503s. Rameshwaram Cafe ranks #1 for Indiranagar (7 threads); Tandoori task merges into Tandoori Taal while Tandoori Nights stays apart; Umesh Dosa Point and Champak Restaurant stay separate; Lokesh Vada Pav has one clean alias; three restaurants are shared by both frozen lists (33 in total); the trigger rejected an update to a frozen list.
