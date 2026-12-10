@@ -75,6 +75,19 @@ class DiscoverySettings:
 
 
 @dataclass(frozen=True)
+class CollectionSettings:
+    """How S5 collects each frozen restaurant's mentions from Reddit."""
+
+    reuse_days: int
+    name_search_results: int
+    threads_per_restaurant: int
+    food_qualifier: str
+    max_mention_chars: int
+    relevant_sentence_chars: int
+    parent_context_chars: int
+
+
+@dataclass(frozen=True)
 class Settings:
     """Runtime configuration for the backend."""
 
@@ -94,6 +107,10 @@ class Settings:
     services: dict[str, ServiceLimits]
     reddit: RedditSettings
     discovery: DiscoverySettings
+    collection: CollectionSettings
+    # Salt for hashing author handles; None when unset, and a search that
+    # reaches S5 then fails with a note saying what to set.
+    author_hash_salt: str | None
 
 
 def load_settings(database_url: str | None = None) -> Settings:
@@ -131,6 +148,8 @@ def load_settings(database_url: str | None = None) -> Settings:
         },
         reddit=_parse_reddit_settings(config["reddit"]),
         discovery=_parse_discovery_settings(config["discovery"]),
+        collection=_parse_collection_settings(config["collection"]),
+        author_hash_salt=os.environ.get("AUTHOR_HASH_SALT") or None,
     )
 
 
@@ -213,6 +232,23 @@ def _parse_discovery_settings(raw: dict[str, Any]) -> DiscoverySettings:
     except (KeyError, TypeError, ValueError) as error:
         raise SettingsError(
             f"Invalid discovery settings in settings.yaml: {error}"
+        ) from error
+
+
+def _parse_collection_settings(raw: dict[str, Any]) -> CollectionSettings:
+    try:
+        return CollectionSettings(
+            reuse_days=int(raw["reuse_days"]),
+            name_search_results=int(raw["name_search_results"]),
+            threads_per_restaurant=int(raw["threads_per_restaurant"]),
+            food_qualifier=str(raw["food_qualifier"]),
+            max_mention_chars=int(raw["max_mention_chars"]),
+            relevant_sentence_chars=int(raw["relevant_sentence_chars"]),
+            parent_context_chars=int(raw["parent_context_chars"]),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid collection settings in settings.yaml: {error}"
         ) from error
 
 

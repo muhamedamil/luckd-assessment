@@ -65,6 +65,25 @@ discovery:
   # "not enough discussion" instead of scoring a thin list.
   min_qualifying_restaurants: 5
 
+# Stage S5 (deep collection), Reddit part.
+collection:
+  # A restaurant collected by any search this recently is reused as is:
+  # no Reddit requests, its stored mentions are used.
+  reuse_days: 7
+  # Results asked for per by-name search; only the best few are fetched.
+  name_search_results: 25
+  # Threads fetched per restaurant, across its (at most two) name searches.
+  threads_per_restaurant: 10
+  # Added to the quoted name when it is one word or made of common words,
+  # so "Toit" finds food talk rather than everything saying "toit".
+  food_qualifier: food
+  # A longer post or comment is cut to this many characters when stored.
+  max_mention_chars: 10000
+  # The sentence naming the restaurant, cut around the name if longer.
+  relevant_sentence_chars: 400
+  # What a comment replies to (its thread's title and post), cut to this.
+  parent_context_chars: 300
+
 # Every external call goes through these limits. Usage is counted per call in
 # `usage_unit`; a cap left out (or null) does not apply to that service.
 # `day_resets_in` is the time zone whose midnight starts a new usage day.
