@@ -13,6 +13,7 @@ from backend.ai.prompts import latest_prompt_versions
 from backend.api_models import (
     CreateSearchRequest,
     CreateSearchResponse,
+    QueryThreads,
     SearchDetail,
     SearchSummary,
     ServiceUsageResponse,
@@ -24,6 +25,8 @@ from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
 from backend.pipeline import Stage, stage_descriptions
+from backend.reddit.client import PrawRedditClient, RedditClient
+from backend.search_threads import SearchThreadRepository
 from backend.searches import ACTIVE_STATUSES, Search, SearchRepository
 from backend.settings import Settings, load_settings
 from backend.stages import default_stages
@@ -41,6 +44,7 @@ def create_app(
     stages: list[Stage] | None = None,
     start_worker: bool = True,
     ai_client: AiClient | None = None,
+    reddit_client: RedditClient | None = None,
 ) -> FastAPI:
     """Build the app; tests pass fakes and drive the worker themselves."""
     resolved_clock = clock or SystemClock()
@@ -48,13 +52,17 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         resolved_settings = settings or load_settings()
-        resolved_stages = stages or default_stages(
-            ai_client or _gemini_client(resolved_settings),
-            resolved_settings.stub_stage_seconds,
-        )
         pool = open_pool(resolved_settings)
         apply_migrations(pool)
         searches = SearchRepository(pool)
+        search_threads = SearchThreadRepository(pool)
+        resolved_stages = stages or default_stages(
+            ai_client or _gemini_client(resolved_settings),
+            reddit_client or PrawRedditClient(resolved_settings.reddit),
+            resolved_settings.reddit,
+            search_threads,
+            resolved_settings.stub_stage_seconds,
+        )
         services = build_guarded_services(resolved_settings, pool, resolved_clock)
         worker = Worker(
             searches=searches,
@@ -65,6 +73,7 @@ def create_app(
             paused_check_seconds=resolved_settings.paused_check_seconds,
         )
         app.state.searches = searches
+        app.state.search_threads = search_threads
         app.state.budget = BudgetLedger(pool, resolved_clock)
         app.state.settings = resolved_settings
         app.state.worker = worker
@@ -233,4 +242,20 @@ def _to_detail(search: Search, request: Request) -> SearchDetail:
         result_snapshot=search.result_snapshot,
         run_summary=search.run_summary,
         variations=(search.variations or {}).get("queries", []),
+        threads_per_query=_threads_per_query(search, request),
     )
+
+
+def _threads_per_query(search: Search, request: Request) -> list[QueryThreads]:
+    """List each broad-pass query with its kept threads, question first."""
+    search_threads: SearchThreadRepository = request.app.state.search_threads
+    counts = search_threads.threads_per_query(search.id)
+    if not counts:
+        return []
+    queries = [
+        query.strip()
+        for query in [search.query, *(search.variations or {}).get("queries", [])]
+    ]
+    ordered = [query for query in queries if query in counts]
+    ordered += sorted(set(counts) - set(ordered))
+    return [QueryThreads(query=query, threads=counts[query]) for query in ordered]

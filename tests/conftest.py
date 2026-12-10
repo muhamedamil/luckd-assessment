@@ -21,6 +21,7 @@ from backend.settings import Settings, load_settings
 from backend.worker import Worker
 from tests.fakes import FakeClock
 from tests.gemini_fixtures import FakeGeminiClient
+from tests.reddit_fixtures import FakeRedditClient
 
 load_dotenv()
 
@@ -49,16 +50,17 @@ def test_database_url() -> str:
 class Harness:
     """What an API-level test drives: the HTTP client, the worker and time.
 
-    `ai` is the fake Gemini behind the real stages.
+    `ai` and `reddit` are the fakes behind the real stages.
     """
 
     client: TestClient
     worker: Worker
     clock: FakeClock
     ai: FakeGeminiClient
+    reddit: FakeRedditClient
 
 
-_TABLES_TO_EMPTY = ("searches", "budget_usage", "api_cache")
+_TABLES_TO_EMPTY = ("search_threads", "searches", "budget_usage", "api_cache")
 
 StartApp = Callable[..., AbstractContextManager[Harness]]
 
@@ -70,7 +72,7 @@ def empty_database(test_database_url: str) -> str:
         for table in _TABLES_TO_EMPTY:
             conn.execute(
                 f"do $$ begin if to_regclass('public.{table}') is not null then"
-                f" truncate {table}; end if; end $$"
+                f" truncate {table} cascade; end if; end $$"
             )
     return test_database_url
 
@@ -81,8 +83,9 @@ def start_app(empty_database: str) -> StartApp:
 
     Pass `stages` to replace the pipeline, `settings` to change caps,
     `clock` to share time across restarts and `ai` to choose what the fake
-    Gemini answers (an in-scope question by default). The database is not
-    emptied between starts within one test.
+    Gemini answers (an in-scope question by default) and `reddit` to
+    control the fake Reddit. The database is not emptied between starts
+    within one test.
     """
 
     @contextmanager
@@ -91,15 +94,18 @@ def start_app(empty_database: str) -> StartApp:
         stages: list[Stage] | None = None,
         settings: Settings | None = None,
         ai: FakeGeminiClient | None = None,
+        reddit: FakeRedditClient | None = None,
     ) -> Iterator[Harness]:
         resolved_clock = clock or FakeClock()
         resolved_ai = ai or FakeGeminiClient("check_in_scope")
+        resolved_reddit = reddit or FakeRedditClient()
         app = create_app(
             settings=settings or _instant_stub_settings(empty_database),
             clock=resolved_clock,
             stages=stages,
             start_worker=False,
             ai_client=resolved_ai,
+            reddit_client=resolved_reddit,
         )
         with TestClient(app) as client:
             yield Harness(
@@ -107,6 +113,7 @@ def start_app(empty_database: str) -> StartApp:
                 worker=app.state.worker,
                 clock=resolved_clock,
                 ai=resolved_ai,
+                reddit=resolved_reddit,
             )
 
     return start

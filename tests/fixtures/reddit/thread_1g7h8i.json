@@ -1,0 +1,87 @@
+[
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "before": null,
+      "dist": 1,
+      "children": [
+        {
+          "kind": "t3",
+          "data": {
+            "id": "1g7h8i",
+            "name": "t3_1g7h8i",
+            "subreddit": "bangalore",
+            "title": "Indiranagar restaurants that are actually worth it",
+            "selftext": "Overrated places too please.",
+            "author": "user_a1",
+            "score": 50,
+            "num_comments": 3,
+            "created_utc": 1735689600.0,
+            "permalink": "/r/bangalore/comments/1g7h8i/x/",
+            "over_18": false,
+            "stickied": false
+          }
+        }
+      ]
+    }
+  },
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "before": null,
+      "dist": 3,
+      "children": [
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c3a",
+            "name": "t1_c3a",
+            "link_id": "t3_1g7h8i",
+            "parent_id": "t3_1g7h8i",
+            "author": "user_f6",
+            "body": "Truffles is overrated now, portions shrank.",
+            "score": 30,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1g7h8i/x/c3a/",
+            "depth": 0,
+            "replies": ""
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c3b",
+            "name": "t1_c3b",
+            "link_id": "t3_1g7h8i",
+            "parent_id": "t1_c3a",
+            "author": "user_g7",
+            "body": "Agree on Truffles. Toit still great.",
+            "score": 8,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1g7h8i/x/c3b/",
+            "depth": 0,
+            "replies": ""
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c3c",
+            "name": "t1_c3c",
+            "link_id": "t3_1g7h8i",
+            "parent_id": "t3_1g7h8i",
+            "author": "user_h8",
+            "body": "Meghana's on 100ft road, solid biryani for the price.",
+            "score": 15,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1g7h8i/x/c3c/",
+            "depth": 0,
+            "replies": ""
+          }
+        }
+      ]
+    }
+  }
+]

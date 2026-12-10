@@ -1,0 +1,57 @@
+{
+  "json": {
+    "errors": [],
+    "data": {
+      "things": [
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c1d",
+            "name": "t1_c1d",
+            "link_id": "t3_1a2b3c",
+            "parent_id": "t3_1a2b3c",
+            "author": "user_j0",
+            "body": "Fatty Bao for the ramen, service is slow though.",
+            "score": 4,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1a2b3c/x/c1d/",
+            "depth": 0,
+            "replies": ""
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c1e",
+            "name": "t1_c1e",
+            "link_id": "t3_1a2b3c",
+            "parent_id": "t3_1a2b3c",
+            "author": "user_k1",
+            "body": "Toit, obviously.",
+            "score": 3,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1a2b3c/x/c1e/",
+            "depth": 0,
+            "replies": ""
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c1f",
+            "name": "t1_c1f",
+            "link_id": "t3_1a2b3c",
+            "parent_id": "t1_c1d",
+            "author": "user_l2",
+            "body": "This reply is to a comment, not the thread.",
+            "score": 2,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1a2b3c/x/c1f/",
+            "depth": 0,
+            "replies": ""
+          }
+        }
+      ]
+    }
+  }
+}

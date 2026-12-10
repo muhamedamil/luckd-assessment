@@ -47,6 +47,13 @@ class StageDescription(BaseModel):
     label: str
 
 
+class QueryThreads(BaseModel):
+    """How many of the broad pass's kept threads one query found."""
+
+    query: str
+    threads: int
+
+
 class SearchDetail(BaseModel):
     """Everything the UI needs to show one search."""
 
@@ -68,6 +75,9 @@ class SearchDetail(BaseModel):
     run_summary: dict[str, Any] | None
     # Rewordings of the question from stage S1; empty until it has run.
     variations: list[str]
+    # The question and each variation with the kept threads it found;
+    # empty until the broad pass has run.
+    threads_per_query: list[QueryThreads]
 
 
 class ServiceUsageResponse(BaseModel):

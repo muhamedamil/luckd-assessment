@@ -17,11 +17,6 @@ _STUB_RESTAURANTS = [
 ]
 
 
-def broad_pass(context: StageContext) -> StageResult:
-    """Pretend to sweep Reddit for threads."""
-    return StageResult(counts={"threads_found": 60, "comments_found": 1840})
-
-
 def extract_names(context: StageContext) -> StageResult:
     """Pretend to extract restaurant names from the threads."""
     return StageResult(counts={"names_found": 42})

@@ -1,0 +1,101 @@
+[
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "before": null,
+      "dist": 1,
+      "children": [
+        {
+          "kind": "t3",
+          "data": {
+            "id": "1a2b3c",
+            "name": "t3_1a2b3c",
+            "subreddit": "bangalore",
+            "title": "Best food spots in Indiranagar?",
+            "selftext": "Moving to Indiranagar next month, where should I eat?",
+            "author": "user_a1",
+            "score": 50,
+            "num_comments": 4,
+            "created_utc": 1735689600.0,
+            "permalink": "/r/bangalore/comments/1a2b3c/x/",
+            "over_18": false,
+            "stickied": false
+          }
+        }
+      ]
+    }
+  },
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "before": null,
+      "dist": 4,
+      "children": [
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c1a",
+            "name": "t1_c1a",
+            "link_id": "t3_1a2b3c",
+            "parent_id": "t3_1a2b3c",
+            "author": "user_b2",
+            "body": "Toit for the beer and pizza, Truffles for burgers.",
+            "score": 40,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1a2b3c/x/c1a/",
+            "depth": 0,
+            "replies": ""
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c1b",
+            "name": "t1_c1b",
+            "link_id": "t3_1a2b3c",
+            "parent_id": "t3_1a2b3c",
+            "author": "user_c3",
+            "body": "Meghana Foods biryani, always.",
+            "score": 25,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1a2b3c/x/c1b/",
+            "depth": 0,
+            "replies": ""
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "c1c",
+            "name": "t1_c1c",
+            "link_id": "t3_1a2b3c",
+            "parent_id": "t3_1a2b3c",
+            "author": null,
+            "body": "[deleted]",
+            "score": 1,
+            "created_utc": 1735700000.0,
+            "permalink": "/r/bangalore/comments/1a2b3c/x/c1c/",
+            "depth": 0,
+            "replies": ""
+          }
+        },
+        {
+          "kind": "more",
+          "data": {
+            "id": "c1d",
+            "name": "t1_c1d",
+            "parent_id": "t3_1a2b3c",
+            "count": 2,
+            "depth": 0,
+            "children": [
+              "c1d",
+              "c1e"
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

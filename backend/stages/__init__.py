@@ -2,14 +2,26 @@
 
 from backend.ai.gemini import AiClient
 from backend.pipeline import Stage, StageContext, StageFunction, StageResult
+from backend.reddit.client import RedditClient
+from backend.search_threads import SearchThreadRepository
+from backend.settings import RedditSettings
 from backend.stages import stubs
+from backend.stages.broad_pass import broad_pass_stage
 from backend.stages.check_and_expand import check_and_expand_stage
 
 
-def default_stages(ai_client: AiClient, stub_stage_seconds: float = 0) -> list[Stage]:
+def default_stages(
+    ai_client: AiClient,
+    reddit_client: RedditClient,
+    reddit_settings: RedditSettings,
+    search_threads: SearchThreadRepository,
+    stub_stage_seconds: float = 0,
+) -> list[Stage]:
     """Return the eight stages of a run in execution order.
 
-    Real stages make their AI calls through `ai_client`.
+    Real stages make their AI calls through `ai_client`, their Reddit
+    requests through `reddit_client`, and store the broad pass's threads
+    in `search_threads`.
     `stub_stage_seconds` makes each placeholder stage wait that long, so a
     run can be watched by hand; it has no effect on real stages.
     """
@@ -21,7 +33,11 @@ def default_stages(ai_client: AiClient, stub_stage_seconds: float = 0) -> list[S
         Stage(
             "check", "Check and expand the question", check_and_expand_stage(ai_client)
         ),
-        Stage("broad_pass", "Search Reddit for discussion", stub(stubs.broad_pass)),
+        Stage(
+            "broad_pass",
+            "Search Reddit for discussion",
+            broad_pass_stage(reddit_client, reddit_settings, search_threads),
+        ),
         Stage("extract", "Find restaurant names", stub(stubs.extract_names)),
         Stage("freeze", "Freeze the most discussed restaurants", stub(stubs.freeze)),
         Stage("collect", "Collect mentions per restaurant", stub(stubs.collect)),
