@@ -16,7 +16,6 @@ must cite only the mentions that gave its reading, state the number
 of people as a digit and stay short. Anything else is dropped.
 """
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -25,16 +24,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.ai.gemini import AiResponseError
+from backend.scoring.citations import CitedText, number_mentions, without_written_ids
 
 # A summary is 1 to 3 sentences; later checked sentences are dropped.
 MAX_SENTENCES = 3
 # A note fits a table cell.
 MAX_NOTE_CHARS = 120
-# Batch numbers a model sometimes writes into the text ("[mentions 5, 6]");
-# the citations already carry them, and they mean nothing to a reader.
-_WRITTEN_IDS = re.compile(
-    r"\s*[\[(]\s*mentions?\s+[\d,\s]*(?:and\s+\d+)?\s*[\])]", re.I
-)
 
 
 @dataclass(frozen=True)
@@ -59,14 +54,6 @@ class RestaurantToSummarize:
     # Each reading without a score that some mention gives, with the
     # mentions giving it; each gets an evidence note.
     thin_readings: Mapping[str, list[ReadingEvidence]] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class CitedText:
-    """A checked sentence or note and the mention ids it cites."""
-
-    text: str
-    mention_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -211,7 +198,7 @@ def _checked_entry(
 def _cited(raw: _Cited, allowed: Mapping[str, str]) -> CitedText | None:
     """Return the text with real mention ids, or None if it cites badly."""
     cited = [str(number).strip() for number in raw.mention_ids]
-    text = _WRITTEN_IDS.sub("", raw.text).strip()
+    text = without_written_ids(raw.text)
     if not text or not cited or any(number not in allowed for number in cited):
         return None
     return CitedText(text, tuple(dict.fromkeys(allowed[n] for n in cited)))
@@ -230,8 +217,6 @@ def _mention_numbers(
     restaurants: list[RestaurantToSummarize],
 ) -> dict[tuple[int, str], str]:
     """Number every (restaurant number, mention id) from 1 across the batch."""
-    numbers: dict[tuple[int, str], str] = {}
-    for n, restaurant in enumerate(restaurants, start=1):
-        for mention_id, _ in restaurant.mentions:
-            numbers[(n, mention_id)] = str(len(numbers) + 1)
-    return numbers
+    return number_mentions(
+        [[mention_id for mention_id, _ in r.mentions] for r in restaurants]
+    )
