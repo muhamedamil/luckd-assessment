@@ -19,7 +19,13 @@ const CONFIDENCE_STYLES: Record<ConfidenceLabel, string> = {
   insufficient: 'bg-stone-200 text-stone-700',
 }
 
-export function ResultsTable({ restaurants }: { restaurants: RestaurantResult[] }) {
+interface ResultsTableProps {
+  restaurants: RestaurantResult[]
+  /** Opens a restaurant's evidence panel. */
+  onOpenRestaurant: (restaurantId: string, name: string) => void
+}
+
+export function ResultsTable({ restaurants, onOpenRestaurant }: ResultsTableProps) {
   const [filterText, setFilterText] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('rank')
 
@@ -78,7 +84,14 @@ export function ResultsTable({ restaurants }: { restaurants: RestaurantResult[] 
             {visible.map((restaurant) => (
               <tr key={restaurant.id} className="border-b border-line last:border-0">
                 <td className="px-3 py-2">
-                  <div className="font-medium text-ink">{restaurant.name}</div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenRestaurant(restaurant.id, restaurant.name)}
+                    aria-label={`${restaurant.name}: show evidence`}
+                    className="text-left font-medium text-ink underline decoration-line underline-offset-2 hover:decoration-accent focus:outline-2 focus:outline-accent"
+                  >
+                    {restaurant.name}
+                  </button>
                   <div className="text-xs text-muted">
                     {[restaurant.area, restaurant.cuisine].filter(Boolean).join(' · ')}
                   </div>

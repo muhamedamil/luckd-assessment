@@ -3,6 +3,8 @@ import type { SearchDetail } from '../api'
 /** One row of the discovery table: a restaurant and how much it was discussed. */
 export interface DiscussedRestaurant {
   key: string
+  /** Set for frozen restaurants, whose evidence can be opened. */
+  restaurantId?: string
   rank: number
   name: string
   area: string | null
@@ -18,13 +20,20 @@ interface HowChosenProps {
   restaurants: DiscussedRestaurant[]
   /** Open by default when there is nothing else to show yet. */
   defaultOpen?: boolean
+  /** Opens a restaurant's evidence; names become buttons when set. */
+  onOpenRestaurant?: (restaurantId: string, name: string) => void
 }
 
 /**
  * Explains how the restaurants were picked: the queries searched, the threads
  * found, the names discovered, and each restaurant's discussion counts.
  */
-export function HowChosen({ search, restaurants, defaultOpen = false }: HowChosenProps) {
+export function HowChosen({
+  search,
+  restaurants,
+  defaultOpen = false,
+  onOpenRestaurant,
+}: HowChosenProps) {
   const threadsFound = search.counts.threads_found ?? 0
   const namesFound = search.counts.names_found ?? 0
   const showQualifies = restaurants.some((restaurant) => restaurant.qualifies !== undefined)
@@ -79,7 +88,7 @@ export function HowChosen({ search, restaurants, defaultOpen = false }: HowChose
                   <tr key={restaurant.key} className="border-b border-line last:border-0">
                     <td className="px-2 py-1 text-muted">{restaurant.rank}</td>
                     <td className="px-2 py-1">
-                      <span className="font-medium">{restaurant.name}</span>
+                      <RestaurantName restaurant={restaurant} onOpen={onOpenRestaurant} />
                       {restaurant.area && (
                         <span className="text-xs text-muted"> · {restaurant.area}</span>
                       )}
@@ -98,5 +107,28 @@ export function HowChosen({ search, restaurants, defaultOpen = false }: HowChose
         )}
       </div>
     </details>
+  )
+}
+
+function RestaurantName({
+  restaurant,
+  onOpen,
+}: {
+  restaurant: DiscussedRestaurant
+  onOpen?: (restaurantId: string, name: string) => void
+}) {
+  const { restaurantId, name } = restaurant
+  if (!onOpen || !restaurantId) {
+    return <span className="font-medium">{name}</span>
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(restaurantId, name)}
+      aria-label={`${name}: show evidence`}
+      className="font-medium text-ink underline decoration-line underline-offset-2 hover:decoration-accent focus:outline-2 focus:outline-accent"
+    >
+      {name}
+    </button>
   )
 }

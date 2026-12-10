@@ -10,6 +10,7 @@ const COUNT_LABELS: Record<string, string> = {
   comments_found: 'comments collected',
   names_found: 'restaurant names found',
   restaurants_frozen: 'restaurants frozen',
+  restaurants_collected: 'restaurants searched by name',
   mentions_collected: 'mentions collected',
   restaurants_reused: 'restaurants reused',
   mentions_kept: 'mentions kept after cleaning',

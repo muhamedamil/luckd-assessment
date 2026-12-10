@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { runSearchAgain, type SearchDetail } from '../api'
 import { useSearch } from '../hooks'
+import { EvidencePanel } from './EvidencePanel'
 import { HowChosen } from './HowChosen'
 import { ProgressCard } from './ProgressCard'
 import { ResultsTable } from './ResultsTable'
@@ -17,6 +18,18 @@ interface SearchViewProps {
 export function SearchView({ searchId, reused, onStatusChange, onOpenSearch }: SearchViewProps) {
   const { search, error, reload } = useSearch(searchId)
   const status = search?.status
+  const [openRestaurant, setOpenRestaurant] = useState<{ id: string; name: string } | null>(null)
+  // The control that last opened the evidence panel, refocused when it closes.
+  const evidenceOpener = useRef<HTMLElement | null>(null)
+  const openEvidence = useCallback((restaurantId: string, name: string) => {
+    evidenceOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setOpenRestaurant({ id: restaurantId, name })
+  }, [])
+  const closeEvidence = useCallback(() => {
+    setOpenRestaurant(null)
+    evidenceOpener.current?.focus()
+  }, [])
 
   // Keep the sidebar's status marker in step with this search.
   useEffect(() => {
@@ -31,7 +44,9 @@ export function SearchView({ searchId, reused, onStatusChange, onOpenSearch }: S
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
+    <div
+      className={`mx-auto max-w-5xl space-y-6 px-6 py-8 ${openRestaurant ? 'lg:mr-[28rem]' : ''}`}
+    >
       <header>
         <p className="text-xs uppercase tracking-wide text-muted">Search</p>
         <h2 className="font-serif text-2xl text-ink">{search.query}</h2>
@@ -39,7 +54,16 @@ export function SearchView({ searchId, reused, onStatusChange, onOpenSearch }: S
       {reused && search.status === 'completed' && (
         <ReusedNotice search={search} onOpenSearch={onOpenSearch} />
       )}
-      <SearchBody search={search} onChanged={reload} />
+      <SearchBody search={search} onChanged={reload} onOpenRestaurant={openEvidence} />
+      {openRestaurant && (
+        <EvidencePanel
+          key={openRestaurant.id}
+          searchId={search.id}
+          restaurantId={openRestaurant.id}
+          restaurantName={openRestaurant.name}
+          onClose={closeEvidence}
+        />
+      )}
     </div>
   )
 }
@@ -96,7 +120,13 @@ function resultsAgeLabel(finishedAt: string | null): string {
   return days === 1 ? 'Results from 1 day ago.' : `Results from ${days} days ago.`
 }
 
-function SearchBody({ search, onChanged }: { search: SearchDetail; onChanged: () => void }) {
+interface SearchBodyProps {
+  search: SearchDetail
+  onChanged: () => void
+  onOpenRestaurant: (restaurantId: string, name: string) => void
+}
+
+function SearchBody({ search, onChanged, onOpenRestaurant }: SearchBodyProps) {
   if (search.status !== 'completed') {
     return <ProgressCard search={search} onChanged={onChanged} />
   }
@@ -134,23 +164,32 @@ function SearchBody({ search, onChanged }: { search: SearchDetail; onChanged: ()
   const frozen = search.frozen_list.map((restaurant) => ({
     ...restaurant,
     key: restaurant.restaurant_id,
+    restaurantId: restaurant.restaurant_id,
   }))
   if (search.result_snapshot.unscored) {
     return (
       <>
         <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-ink">
           Scoring is not built yet, so these restaurants have no scores. They are the restaurants
-          discussed for this search, most discussed first.
+          discussed for this search, most discussed first. Select a name to see its mentions.
         </p>
-        <HowChosen search={search} restaurants={frozen} defaultOpen />
+        <HowChosen
+          search={search}
+          restaurants={frozen}
+          defaultOpen
+          onOpenRestaurant={onOpenRestaurant}
+        />
       </>
     )
   }
   return (
     <>
       <p className="text-sm text-muted">Restaurants discussed for this search, ranked by evidence-backed score.</p>
-      <ResultsTable restaurants={search.result_snapshot.restaurants} />
-      <HowChosen search={search} restaurants={frozen} />
+      <ResultsTable
+        restaurants={search.result_snapshot.restaurants}
+        onOpenRestaurant={onOpenRestaurant}
+      />
+      <HowChosen search={search} restaurants={frozen} onOpenRestaurant={onOpenRestaurant} />
     </>
   )
 }

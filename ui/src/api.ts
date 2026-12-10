@@ -108,6 +108,32 @@ export interface SearchDetail {
   frozen_list: FrozenRestaurant[]
 }
 
+/** One post or comment judged to be about a restaurant. */
+export interface Mention {
+  id: string
+  platform: 'reddit' | 'instagram' | string
+  /** "post" or "comment" on Reddit. */
+  source_type: string
+  url: string
+  text: string
+  /** The sentence naming the restaurant; always part of `text`. */
+  relevant_sentence: string
+  /** What a comment replies to: its thread's title and post, shortened. */
+  parent_context: string | null
+  upvotes: number
+  posted_at: string
+  /** Why the mention carries no weight; null while it counts. */
+  exclusion_reason: string | null
+}
+
+/** A restaurant of one search and the mentions behind it. */
+export interface RestaurantEvidence {
+  restaurant_id: string
+  name: string
+  area: string | null
+  mentions: Mention[]
+}
+
 export interface ServiceUsage {
   service: string
   label: string
@@ -142,12 +168,25 @@ async function describeError(response: Response): Promise<string> {
     return 'Type a question about restaurants in Bengaluru (up to 200 characters).'
   }
   if (response.status === 404) {
-    return 'That search no longer exists.'
+    return (await readDetail(response)) ?? 'That search no longer exists.'
   }
   if (response.status === 409) {
     return 'This search changed in the meantime. Its latest state is shown.'
   }
   return 'The app could not reach its backend. Is it running?'
+}
+
+/** The backend's own plain-language `detail` message, if it sent one. */
+async function readDetail(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json()
+    if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
+      return body.detail
+    }
+  } catch {
+    // Not JSON: fall back to the generic message.
+  }
+  return null
 }
 
 export function createSearch(query: string): Promise<{ search_id: string; reused: boolean }> {
@@ -200,6 +239,15 @@ function withListDefaults(search: SearchDetail): SearchDetail {
     threads_per_query: search.threads_per_query ?? [],
     frozen_list: search.frozen_list ?? [],
   }
+}
+
+export function getRestaurantEvidence(
+  searchId: string,
+  restaurantId: string,
+): Promise<RestaurantEvidence> {
+  return requestJson(
+    `/api/searches/${encodeURIComponent(searchId)}/restaurants/${encodeURIComponent(restaurantId)}`,
+  )
 }
 
 export function getStatus(): Promise<ServiceStatus> {

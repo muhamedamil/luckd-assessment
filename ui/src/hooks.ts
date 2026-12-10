@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import {
+  getRestaurantEvidence,
   getSearch,
   getStatus,
   isActive,
   listSearches,
+  type RestaurantEvidence,
   type SearchDetail,
   type SearchSummary,
   type ServiceStatus,
@@ -142,4 +144,39 @@ export function useServiceStatus(): ServiceStatus | null {
   }, [])
 
   return status
+}
+
+/** One restaurant's evidence within a search, loaded once per selection. */
+export function useRestaurantEvidence(
+  searchId: string,
+  restaurantId: string,
+): { evidence: RestaurantEvidence | null; error: string | null } {
+  const [loaded, setLoaded] = useState<{ key: string; evidence: RestaurantEvidence } | null>(null)
+  const [failed, setFailed] = useState<{ key: string; error: string } | null>(null)
+  const key = `${searchId}/${restaurantId}`
+
+  useEffect(() => {
+    let cancelled = false
+    getRestaurantEvidence(searchId, restaurantId).then(
+      (evidence) => {
+        if (!cancelled) setLoaded({ key, evidence })
+      },
+      (caught: unknown) => {
+        if (!cancelled) {
+          setFailed({
+            key,
+            error: caught instanceof Error ? caught.message : 'Could not load the evidence.',
+          })
+        }
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [searchId, restaurantId, key])
+
+  return {
+    evidence: loaded?.key === key ? loaded.evidence : null,
+    error: failed?.key === key ? failed.error : null,
+  }
 }
