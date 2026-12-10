@@ -1,0 +1,100 @@
+[
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "dist": 1,
+      "modhash": "",
+      "geo_filter": "",
+      "children": [
+        {
+          "kind": "t3",
+          "data": {
+            "subreddit": "bangalorefoodies",
+            "selftext": "Im not defining any particular cuisine or any other specifics ,just want recommends on stuff you guys have had and loved in and around these places.",
+            "title": "Totally amazing food youve had in and around koramangala,indiranagar,near church street.Like must visit spots in these places",
+            "score": 5,
+            "id": "1lfeep8",
+            "author": "user_cd0676ed",
+            "num_comments": 10,
+            "permalink": "/r/bangalorefoodies/comments/1lfeep8/totally_amazing_food_youve_had_in_and_around/",
+            "created_utc": 1750348699.0
+          }
+        }
+      ],
+      "before": null
+    }
+  },
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "dist": null,
+      "modhash": "",
+      "geo_filter": "",
+      "children": [
+        {
+          "kind": "t1",
+          "data": {
+            "id": "n1gh6sy",
+            "author": "user_ba3732f4",
+            "created_utc": 1751716713.0,
+            "parent_id": "t3_1lfeep8",
+            "score": 3,
+            "body": "\\- Pizza 4P - Indiranagar - Gourmet Pizzas \n\n\\- 23rd Street Pizza - Central BLR - Casual Pizzas \n\n\\- Maffei Kitchen - Koramangala / Central - Mediterranean \n\n\\- Kopitiam Lah - Indiranagar - Malaysian \n\n\\- Copper & Cloves - Indiranagar - Vegan / Cafe \n\n\\- Burma Burma - Indiranagar - Veg Burmese \n\n\\- KOKO - Indiranagar - Asian \n\n\\- Foo - Central BLR - Asian\n\n\\- Royal Afghan - ITC - N Indian \n\n\\- Rim Naam - Oberoi - Thai\n\n\\- Bengaluru Oota Company - Indiranagar - South Indian Tasting Menu \n\n\\- Soda",
+            "permalink": "/r/bangalorefoodies/comments/1lfeep8/totally_amazing_food_youve_had_in_and_around/n1gh6sy/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "myqgcdy",
+            "author": "user_649bc8de",
+            "created_utc": 1750382498.0,
+            "parent_id": "t3_1lfeep8",
+            "score": 2,
+            "body": "Navu , pizza 4ps , dofu , ulu ice cream , kappa chakka kandhari , nasi n me , Fermentation stories",
+            "permalink": "/r/bangalorefoodies/comments/1lfeep8/totally_amazing_food_youve_had_in_and_around/myqgcdy/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "oiykhp2",
+            "author": "user_a4ade40e",
+            "created_utc": 1777477838.0,
+            "parent_id": "t3_1lfeep8",
+            "score": 2,
+            "body": "Paint the town restaurant in Koramangala, opposite nexus mall is a wonderful place for food and wine. Great for families and kids ",
+            "permalink": "/r/bangalorefoodies/comments/1lfeep8/totally_amazing_food_youve_had_in_and_around/oiykhp2/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "myofwmd",
+            "author": "user_2645aaeb",
+            "created_utc": 1750359275.0,
+            "parent_id": "t3_1lfeep8",
+            "score": 1,
+            "body": "Are you veg or a non veg?",
+            "permalink": "/r/bangalorefoodies/comments/1lfeep8/totally_amazing_food_youve_had_in_and_around/myofwmd/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "n1ogqcs",
+            "author": "[deleted]",
+            "parent_id": "t3_1lfeep8",
+            "score": 1,
+            "body": "[removed]",
+            "permalink": "/r/bangalorefoodies/comments/1lfeep8/totally_amazing_food_youve_had_in_and_around/n1ogqcs/",
+            "created_utc": 1751827792.0
+          }
+        }
+      ],
+      "before": null
+    }
+  }
+]

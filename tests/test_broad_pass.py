@@ -46,17 +46,32 @@ def test_the_broad_pass_collects_threads_and_top_level_comments(
 
     assert search["status"] == "running"
     assert search["stages_completed"] == 2
-    # Four distinct threads across the three queries.
-    assert search["counts"]["threads_found"] == 4
-    # Top-level only: replies to comments are left out, and one "load
-    # more" request adds the two comments hidden behind it.
-    assert search["counts"]["comments_found"] == 10
+    # Six distinct threads across the three recorded searches.
+    assert search["counts"]["threads_found"] == 6
+    # Top-level comments only; replies to comments are left out.
+    assert search["counts"]["comments_found"] == 106
     assert search["threads_per_query"] == [
-        {"query": QUESTION, "threads": 3},
-        {"query": VARIATIONS[0], "threads": 2},
-        {"query": VARIATIONS[1], "threads": 2},
+        {"query": QUESTION, "threads": 4},
+        {"query": VARIATIONS[0], "threads": 4},
+        {"query": VARIATIONS[1], "threads": 4},
     ]
+
+
+def test_comments_behind_load_more_are_fetched_once(start_app: StartApp) -> None:
+    with start_app() as app:
+        # No recorded search of its own, so it answers with the
+        # hand-written default, whose first thread has a "load more" link.
+        search_id = app.client.post(
+            "/api/searches", json={"query": "late night food"}
+        ).json()["search_id"]
+        app.worker.process_one_step()
+        app.worker.process_one_step()
+        search = app.client.get(f"/api/searches/{search_id}").json()
+
     assert app.reddit.calls_by_fixture()["more_1a2b3c"] == 1
+    # 104 from the variations' five threads, plus 5 + 2 from the
+    # default's two threads, 2 of those 5 from behind "load more".
+    assert search["counts"]["comments_found"] == 111
 
 
 def test_only_the_best_threads_are_kept_when_there_are_too_many(
@@ -70,13 +85,14 @@ def test_only_the_best_threads_are_kept_when_there_are_too_many(
 
     assert search["status"] == "completed"
     assert search["counts"]["threads_found"] == 3
-    assert search["counts"]["comments_found"] == 9
-    # The one thread found by a single query is the one left out.
-    assert fetched["thread_1j0k1l"] == 0
+    assert search["counts"]["comments_found"] == 58
+    # The three threads every query found are kept; the rest are never fetched.
+    assert fetched["thread_1v7u5bq"] == 0
+    assert fetched["thread_12mz0c0"] == 0
     assert search["threads_per_query"] == [
         {"query": QUESTION, "threads": 3},
-        {"query": VARIATIONS[0], "threads": 2},
-        {"query": VARIATIONS[1], "threads": 1},
+        {"query": VARIATIONS[0], "threads": 3},
+        {"query": VARIATIONS[1], "threads": 3},
     ]
 
 
@@ -95,7 +111,7 @@ def test_repeating_the_broad_pass_makes_no_new_reddit_calls(
         used_after_rerun = _reddit_used(app.client)
 
     assert rerun["status"] == "completed"
-    assert rerun["counts"]["threads_found"] == 4
+    assert rerun["counts"]["threads_found"] == 6
     assert app.reddit.calls == calls_after_first
     assert used_after_rerun == used_after_first == calls_after_first
 
@@ -105,7 +121,7 @@ def test_a_reddit_outage_fails_plainly_and_retry_skips_cached_calls(
 ) -> None:
     reddit = FakeRedditClient()
     # The initial attempt and all five retries fail.
-    reddit.fail_next("thread_1g7h8i", 6, RedditServerError("Reddit answered 503"))
+    reddit.fail_next("thread_1wttmz6", 6, RedditServerError("Reddit answered 503"))
 
     with start_app(reddit=reddit) as app:
         search_id = _start_search(app.client)
@@ -127,8 +143,9 @@ def test_a_reddit_outage_fails_plainly_and_retry_skips_cached_calls(
     assert len(backoff_waits) == 5
     assert backoff_waits == sorted(backoff_waits)
     assert retried["status"] == "completed"
-    assert retried["counts"]["threads_found"] == 4
+    assert retried["counts"]["threads_found"] == 6
     # Everything that succeeded before the outage came from the cache.
-    assert calls["thread_1a2b3c"] == 1
+    assert calls["thread_1lfeep8"] == 1
+    assert calls["thread_1i47br2"] == 1
     assert calls["search_best_food_spots_in_indiranagar"] == 1
-    assert calls["thread_1g7h8i"] == 7
+    assert calls["thread_1wttmz6"] == 7

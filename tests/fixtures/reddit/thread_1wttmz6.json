@@ -1,0 +1,148 @@
+[
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "dist": 1,
+      "modhash": "",
+      "geo_filter": "",
+      "children": [
+        {
+          "kind": "t3",
+          "data": {
+            "subreddit": "Bengaluru",
+            "selftext": "New to Bengaluru, would absolutely love some suggestions of where to go",
+            "title": "Guys can you pls suggest a good place to eat at in the Indiranagar area for 2 broke college guys",
+            "score": 9,
+            "id": "1wttmz6",
+            "author": "user_63ed8f8b",
+            "num_comments": 18,
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/",
+            "created_utc": 1790736287.0
+          }
+        }
+      ],
+      "before": null
+    }
+  },
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "dist": null,
+      "modhash": "",
+      "geo_filter": "",
+      "children": [
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pcy3v5r",
+            "author": "user_57d43dcc",
+            "created_utc": 1790747302.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 8,
+            "body": "Indiranagar and broke don't go together.\nJokes aside, hope you find a decent place.",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pcy3v5r/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pcz50ua",
+            "author": "user_cfb6bf45",
+            "created_utc": 1790764772.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 3,
+            "body": "Dine in or like snacks and stuff?",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pcz50ua/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pd20r1j",
+            "author": "user_16cb84e7",
+            "created_utc": 1790793136.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 3,
+            "body": "Udupi Park. Maybe Ambur Star Briyani. ",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pd20r1j/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pcxbfze",
+            "author": "user_12aa6a08",
+            "created_utc": 1790736465.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 2,
+            "body": "Which part of Indiranagar and what's the budget?",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pcxbfze/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pcxy68i",
+            "author": "user_a5222039",
+            "created_utc": 1790744839.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 1,
+            "body": "Take the help of query \"Near me -\" in google maps and follow the reviews.",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pcxy68i/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pcy0u01",
+            "author": "user_6c9151fb",
+            "created_utc": 1790745968.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 1,
+            "body": "Go to indira canteen ",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pcy0u01/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pcy8bb4",
+            "author": "user_5f59377a",
+            "created_utc": 1790749290.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 1,
+            "body": "Rameshwaram Cafe 😂 Butter Masala Dosa 150/- ",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pcy8bb4/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pdm8a2m",
+            "author": "[deleted]",
+            "parent_id": "t3_1wttmz6",
+            "score": 1,
+            "body": "[removed]",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pdm8a2m/",
+            "created_utc": 1791037830.0
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "pe714tg",
+            "author": "user_a4a7cc36",
+            "created_utc": 1791283605.0,
+            "parent_id": "t3_1wttmz6",
+            "score": 1,
+            "body": "Koreyaki",
+            "permalink": "/r/Bengaluru/comments/1wttmz6/guys_can_you_pls_suggest_a_good_place_to_eat_at/pe714tg/"
+          }
+        }
+      ],
+      "before": null
+    }
+  }
+]

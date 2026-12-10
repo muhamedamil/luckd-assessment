@@ -62,9 +62,9 @@ def test_load_more_drops_replies_to_comments() -> None:
 
 
 def test_search_results_keep_reddit_order() -> None:
-    results = parse_search_results(_fixture("search_best_food_spots_in_indiranagar"))
+    results = parse_search_results(_fixture("search_default"))
 
-    assert [r["id"] for r in results] == ["1a2b3c", "1g7h8i", "1d4e5f"]
+    assert [r["id"] for r in results] == ["1a2b3c", "1d4e5f"]
 
 
 @pytest.mark.parametrize(

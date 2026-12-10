@@ -1,0 +1,64 @@
+[
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "dist": 1,
+      "modhash": "",
+      "geo_filter": "",
+      "children": [
+        {
+          "kind": "t3",
+          "data": {
+            "subreddit": "bangalorefoodies",
+            "selftext": "Hey folks, looking for the best food spots in **Indiranagar** and **Church Street** for a weekend hang.  \nWe’re looking for places that hit all three:  \n **Great Food**  \n **Good Drinks** (cocktails/craft beer)  \n **Aesthetic Vibe** (cool interiors, cozy greenery, or a good rooftop)  \nBudget 2k-3k for 2 pax  \nFor Breakfast, brunch or dinner  \nI’m open to all cuisines except South Indian   \nDrop your favorite restobars, brewpubs, or cocktail spots—and let me know what dish or drink is a must-try!",
+            "title": "Best food + drinks spots with a great aesthetic in Indiranagar & Church Street? 🍸",
+            "score": 2,
+            "id": "1v7u5bq",
+            "author": "user_7a6d5c27",
+            "num_comments": 3,
+            "permalink": "/r/bangalorefoodies/comments/1v7u5bq/best_food_drinks_spots_with_a_great_aesthetic_in/",
+            "created_utc": 1785140054.0
+          }
+        }
+      ],
+      "before": null
+    }
+  },
+  {
+    "kind": "Listing",
+    "data": {
+      "after": null,
+      "dist": null,
+      "modhash": "",
+      "geo_filter": "",
+      "children": [
+        {
+          "kind": "t1",
+          "data": {
+            "id": "p01w0b4",
+            "author": "user_bda094b7",
+            "created_utc": 1785157062.0,
+            "parent_id": "t3_1v7u5bq",
+            "score": 1,
+            "body": "13th Floor near MG Road, go for sunset vibes and 80/90s music. \nDali and Gala has nice interiors \nBar Sama \n",
+            "permalink": "/r/bangalorefoodies/comments/1v7u5bq/best_food_drinks_spots_with_a_great_aesthetic_in/p01w0b4/"
+          }
+        },
+        {
+          "kind": "t1",
+          "data": {
+            "id": "p06e4cw",
+            "author": "user_649bc8de",
+            "created_utc": 1785201318.0,
+            "parent_id": "t3_1v7u5bq",
+            "score": 1,
+            "body": "You shd expand your horizons a bit on church street for more options.... Soka Indiranagar is also a decent option to try...\n\nTrippy Goat off Trinity metro , slighly outside your perimeter but i liked the general vibe of that entire complex at night\n\n  \nThere is Bar Wild on Indiranagar 12th main that is also run by the concu team and is a good option as well. Then there is Idyll",
+            "permalink": "/r/bangalorefoodies/comments/1v7u5bq/best_food_drinks_spots_with_a_great_aesthetic_in/p06e4cw/"
+          }
+        }
+      ],
+      "before": null
+    }
+  }
+]
