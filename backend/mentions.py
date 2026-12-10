@@ -7,6 +7,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from backend.cleaning.clean import MentionRecord
 from backend.collection.mentions import CollectedMention
 
 
@@ -38,6 +39,8 @@ class StoredMention:
     parent_context: str | None
     upvotes: int
     posted_at: datetime
+    # Set by S6; None until the mention is cleaned.
+    language: str | None
     exclusion_reason: str | None
 
 
@@ -111,6 +114,91 @@ class MentionRepository:
                 (collected_at, search_id, common_word, restaurant_id),
             )
 
+    def restaurants_with_uncleaned_mentions(
+        self, restaurant_ids: list[UUID]
+    ) -> set[UUID]:
+        """Return which of the restaurants have a mention S6 has not cleaned."""
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                "select distinct restaurant_id from mentions"
+                " where restaurant_id = any(%s) and clean_text is null",
+                (restaurant_ids,),
+            ).fetchall()
+        return {row[0] for row in rows}
+
+    def for_cleaning(self, restaurant_ids: list[UUID]) -> list[MentionRecord]:
+        """Return every mention of the restaurants, in a stable order."""
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                "select id, restaurant_id, platform, source_type, source_id, url,"
+                " raw_text, relevant_sentence, parent_context, upvotes, posted_at,"
+                " author_hash, collected_at, flags, clean_text, language, script,"
+                " exclusion_reason from mentions where restaurant_id = any(%s)"
+                " order by restaurant_id, posted_at, id",
+                (restaurant_ids,),
+            ).fetchall()
+        return [MentionRecord(*row) for row in rows]
+
+    def save_cleaned(self, mentions: list[MentionRecord]) -> None:
+        """Store S6's result in one transaction.
+
+        A mention split off for another restaurant is inserted; every
+        other mention gets its cleaning fields replaced. Collected fields
+        never change.
+        """
+        with (
+            self._pool.connection() as conn,
+            conn.transaction(),
+            conn.cursor() as cur,
+        ):
+            cur.executemany(
+                "insert into mentions (id, restaurant_id, platform, source_type,"
+                " source_id, url, raw_text, relevant_sentence, parent_context,"
+                " upvotes, posted_at, author_hash, collected_at, flags, clean_text,"
+                " language, script, exclusion_reason)"
+                " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
+                " %s, %s, %s, %s)"
+                " on conflict (id) do update set flags = excluded.flags,"
+                " clean_text = excluded.clean_text, language = excluded.language,"
+                " script = excluded.script,"
+                " exclusion_reason = excluded.exclusion_reason",
+                [
+                    (
+                        mention.id,
+                        mention.restaurant_id,
+                        mention.platform,
+                        mention.source_type,
+                        mention.source_id,
+                        mention.url,
+                        mention.raw_text,
+                        mention.relevant_sentence,
+                        mention.parent_context,
+                        mention.upvotes,
+                        mention.posted_at,
+                        mention.author_hash,
+                        mention.collected_at,
+                        Jsonb(dict(mention.flags)),
+                        mention.clean_text,
+                        mention.language,
+                        mention.script,
+                        mention.exclusion_reason,
+                    )
+                    for mention in mentions
+                ],
+            )
+
+    def kept_and_excluded(self, restaurant_ids: list[UUID]) -> tuple[int, int]:
+        """Return how many cleaned mentions count and how many are excluded."""
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "select count(*) filter (where exclusion_reason is null),"
+                " count(*) filter (where exclusion_reason is not null)"
+                " from mentions where restaurant_id = any(%s)"
+                " and clean_text is not null",
+                (restaurant_ids,),
+            ).fetchone()
+        return (row[0], row[1]) if row is not None else (0, 0)
+
     def count_for(self, restaurant_ids: list[UUID]) -> int:
         """Return how many mentions the given restaurants have in all."""
         with self._pool.connection() as conn:
@@ -132,7 +220,7 @@ class MentionRepository:
             rows = conn.execute(
                 "select id, platform, source_type, url, raw_text,"
                 " relevant_sentence, parent_context, upvotes, posted_at,"
-                " exclusion_reason from mentions where restaurant_id = %s"
+                " language, exclusion_reason from mentions where restaurant_id = %s"
                 " and (%s::timestamptz is null or collected_at <= %s)"
                 " order by upvotes desc, posted_at desc, id",
                 (restaurant_id, collected_by, collected_by),

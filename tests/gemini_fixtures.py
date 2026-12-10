@@ -19,6 +19,9 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures" / "gemini"
 # them into the batch's own numbering, so one answer serves every batch.
 DEFAULT_EXTRACT_FIXTURES = ("extract_names_recorded",)
 DEFAULT_DISAMBIGUATE_FIXTURES = ("disambiguate_names_recorded",)
+# S6 asks only about uncertain one-word matches; the recorded answer
+# covers those the recorded Reddit fixtures produce.
+DEFAULT_RESOLVE_FIXTURES = ("resolve_mentions_recorded",)
 
 
 def recorded_response(name: str) -> dict[str, Any]:
@@ -42,11 +45,13 @@ class FakeGeminiClient:
         *check_fixtures: str,
         extract_names: Sequence[str] = DEFAULT_EXTRACT_FIXTURES,
         disambiguate_names: Sequence[str] = DEFAULT_DISAMBIGUATE_FIXTURES,
+        resolve_mentions: Sequence[str] = DEFAULT_RESOLVE_FIXTURES,
     ) -> None:
         self._queues = {
             "check_and_expand": list(check_fixtures),
             "extract_names": list(extract_names),
             "disambiguate_names": list(disambiguate_names),
+            "resolve_mentions": list(resolve_mentions),
         }
         self._prompt_by_text = {load_prompt(name).text: name for name in self._queues}
         self.user_inputs: list[str] = []

@@ -14,6 +14,7 @@ from backend.settings import Settings
 from backend.stages import stubs
 from backend.stages.broad_pass import broad_pass_stage
 from backend.stages.check_and_expand import check_and_expand_stage
+from backend.stages.clean import clean_stage
 from backend.stages.collect import collect_stage
 from backend.stages.extract_names import extract_names_stage
 from backend.stages.freeze import freeze_stage
@@ -90,7 +91,13 @@ def default_stages(
                 stores.mentions,
             ),
         ),
-        Stage("clean", "Clean the evidence", stub(stubs.clean)),
+        Stage(
+            "clean",
+            "Clean the evidence",
+            clean_stage(
+                ai_client, settings.cleaning, settings.collection, stores.mentions
+            ),
+        ),
         Stage("score", "Score quality, taste and value", stub(stubs.score)),
         Stage("snapshot", "Save the results", stub(stubs.snapshot)),
     ]

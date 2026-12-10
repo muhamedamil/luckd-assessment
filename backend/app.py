@@ -245,6 +245,7 @@ def get_restaurant_evidence(
                 parent_context=mention.parent_context,
                 upvotes=mention.upvotes,
                 posted_at=mention.posted_at,
+                language=mention.language,
                 exclusion_reason=mention.exclusion_reason,
             )
             for mention in mentions.for_restaurant(restaurant_id, search.finished_at)

@@ -1,0 +1,30 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\"mentions\": [{\"id\": \"1\", \"about_restaurant\": true}, {\"id\": \"2\", \"about_restaurant\": true}, {\"id\": \"3\", \"about_restaurant\": true}, {\"id\": \"4\", \"about_restaurant\": true}]}",
+            "thoughtSignature": "EqQBCqEBAVjVB3s7Q3U2dITer/IITPObV/0dF5ZxtOCB03aqD6tUlbKwr+Aot5Vsll7pkGM5P/YR9WWS4d5Tc9gEHE9P3zI6UbOIvCiN4aXYoxj752izu2wBPmGGiTrqdJqyzG+njfxIGLcoec8PS1jS5DhswsuzQEczBqyRnw3959zUNiZpBx7Lx9cJfmgbuJ5zTcGm1vTfkZCcNbmtJ8Mdku9F6cM="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 819,
+    "candidatesTokenCount": 56,
+    "totalTokenCount": 875,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 819
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite"
+}

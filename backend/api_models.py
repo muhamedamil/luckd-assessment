@@ -110,7 +110,11 @@ class MentionResponse(BaseModel):
     parent_context: str | None
     upvotes: int
     posted_at: datetime
-    # Why the mention carries no weight; None while it counts.
+    # Languages the text is written in ("en", "hi", "kn", joined by "+");
+    # None until cleaned.
+    language: str | None
+    # Why the mention carries no weight (see EXCLUSION_REASONS in
+    # backend/cleaning/clean.py); None while it counts.
     exclusion_reason: str | None
 
 
