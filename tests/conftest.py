@@ -21,9 +21,12 @@ from backend.settings import Settings, load_settings
 from backend.worker import Worker
 from tests.fakes import FakeClock
 from tests.gemini_fixtures import FakeGeminiClient
+from tests.instagram_fixtures import FakeApifyClient
 from tests.reddit_fixtures import FakeRedditClient
 
 load_dotenv()
+# Tests never reach Apify: every scrape is a paid run on the real account.
+os.environ["APIFY_TOKEN"] = ""
 # S5 hashes author handles with this salt; tests never need the real one.
 if not os.environ.get("AUTHOR_HASH_SALT"):
     os.environ["AUTHOR_HASH_SALT"] = "test-salt"
@@ -53,7 +56,7 @@ def test_database_url() -> str:
 class Harness:
     """What an API-level test drives: the HTTP client, the worker and time.
 
-    `ai` and `reddit` are the fakes behind the real stages.
+    `ai`, `reddit` and `apify` are the fakes behind the real stages.
     """
 
     client: TestClient
@@ -61,6 +64,7 @@ class Harness:
     clock: FakeClock
     ai: FakeGeminiClient
     reddit: FakeRedditClient
+    apify: FakeApifyClient
 
 
 _TABLES_TO_EMPTY = (
@@ -95,8 +99,9 @@ def start_app(empty_database: str) -> StartApp:
 
     Pass `stages` to replace the pipeline, `settings` to change caps,
     `clock` to share time across restarts and `ai` to choose what the fake
-    Gemini answers (an in-scope question by default) and `reddit` to
-    control the fake Reddit. The database is not emptied between starts
+    Gemini answers (an in-scope question by default), `reddit` to
+    control the fake Reddit and `apify` the fake Apify (no posts by
+    default; the real one is never used). The database is not emptied between starts
     within one test.
     """
 
@@ -107,10 +112,12 @@ def start_app(empty_database: str) -> StartApp:
         settings: Settings | None = None,
         ai: FakeGeminiClient | None = None,
         reddit: FakeRedditClient | None = None,
+        apify: FakeApifyClient | None = None,
     ) -> Iterator[Harness]:
         resolved_clock = clock or FakeClock()
         resolved_ai = ai or FakeGeminiClient("check_in_scope")
         resolved_reddit = reddit or FakeRedditClient()
+        resolved_apify = apify or FakeApifyClient()
         app = create_app(
             settings=settings or _test_settings(empty_database),
             clock=resolved_clock,
@@ -118,6 +125,7 @@ def start_app(empty_database: str) -> StartApp:
             start_worker=False,
             ai_client=resolved_ai,
             reddit_client=resolved_reddit,
+            apify_client=resolved_apify,
         )
         with TestClient(app) as client:
             yield Harness(
@@ -126,6 +134,7 @@ def start_app(empty_database: str) -> StartApp:
                 clock=resolved_clock,
                 ai=resolved_ai,
                 reddit=resolved_reddit,
+                apify=resolved_apify,
             )
 
     return start

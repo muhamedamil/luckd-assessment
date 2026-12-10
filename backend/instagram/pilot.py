@@ -4,9 +4,11 @@ Run `uv run python -m backend.instagram.pilot "Meghana Foods" "Toit"`
 with APIFY_TOKEN in `.env`. The run goes through the usual Apify caps
 and cache, so running it again costs nothing. It asks for every field,
 then prints what came back (field names, caption lengths, tagged places,
-sponsored markers) and the run's real cost per post, and writes the
+sponsored markers) and the run's cost per post, and writes the
 posts to `tests/fixtures/instagram/pilot.json` with owners replaced by
-pseudonyms and captions cut to 500 characters.
+pseudonyms, captions cut to 500 characters and only the fields the app
+reads. The cost Apify reports as the run finishes can still be rising:
+check the final figure in the Apify console.
 """
 
 import argparse
@@ -24,6 +26,7 @@ from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
 from backend.instagram.client import ApifyError, HttpApifyClient, ScrapeRequest
 from backend.instagram.hashtags import restaurant_hashtag
+from backend.instagram.posts import POST_FIELDS
 from backend.settings import load_settings
 
 FIXTURE_PATH = (
@@ -34,7 +37,6 @@ FIXTURE_PATH = (
     / "pilot.json"
 )
 MAX_CAPTION_CHARS = 500
-_OWNER_FIELDS = ("ownerUsername", "ownerFullName", "ownerId")
 
 
 def pseudonym(handle: Any) -> Any:
@@ -45,16 +47,14 @@ def pseudonym(handle: Any) -> Any:
 
 
 def scrubbed(item: dict[str, Any]) -> dict[str, Any]:
-    """Keep a post fit to commit: no owner, no comments, caption cut."""
-    kept = {
-        key: value
-        for key, value in item.items()
-        if key not in ("latestComments", "firstComment", "musicInfo", "images")
-    }
-    for field in _OWNER_FIELDS:
-        if field in kept:
-            kept[field] = pseudonym(kept[field])
-    if isinstance(kept.get("caption"), str):
+    """Keep a post fit to commit: the fields the app reads, owner replaced.
+
+    Everything else (comments, tagged users, child posts, media links)
+    can carry other people's handles, so it is left out.
+    """
+    kept = {key: item.get(key) for key in (*POST_FIELDS, "type", "productType")}
+    kept["ownerUsername"] = pseudonym(kept["ownerUsername"])
+    if isinstance(kept["caption"], str):
         kept["caption"] = kept["caption"][:MAX_CAPTION_CHARS]
     return kept
 
