@@ -87,3 +87,16 @@ _Avoid_: Summary, rationale
 
 **Instagram coverage**:
 Whether a restaurant's Instagram evidence is full (its hashtag was scraped to the end), partial (the scrape stopped early after finding some of its posts) or none.
+
+**Evaluation**:
+One run of the automated checks (split-half reliability, rerun stability, perturbation) over every restaurant scored so far, stored as a report with one plain sentence per number. It measures consistency, not accuracy: there is no hand-labeled ground truth.
+_Avoid_: Test, benchmark
+
+**Split-half reliability**:
+Whether two random halves of each restaurant's mentions give the same scores and the same order of restaurants.
+
+**Rerun stability**:
+Whether the AI reads a sample of mentions the same way when asked again without the cache.
+
+**Perturbation**:
+A small change to the evidence (suspected promotions removed, the top-upvoted mention removed, one mention per author) and how far it moves the ranking.

@@ -183,6 +183,14 @@ All numeric limits live in one settings file.
 - Prompts are versioned files; changing a prompt means adding a new version. Model and prompt version are stored on every AI output and are part of its cache key.
 - Prompts state that text may mix English, Hindi and Kannada (native and romanized), ask for sentiment in the original language, sarcasm flags, and untranslated evidence spans.
 
+### Evaluation report
+
+- "Run evaluation" queues one evaluation in the same first-in, first-out queue as searches (its queue place comes from the searches' sequence); a paused evaluation holds the queue and resumes after the cap resets, and asking again while one waits returns that one. It covers every restaurant scored so far, using its kept, scored mentions.
+- Split-half reliability: each repeat (20, seeded) shuffles each restaurant's mentions into two halves and scores each half like the headline but with no evidence threshold (the shrunk blend over aspects with any weight, else the overall reading). Reported: the mean Spearman correlation of half scores across restaurants (with its range), and how often two halves agree within 1 point, by mention count (under 6, 6-11, 12-29, 30 or more) and by whether both halves pass the insufficient-evidence threshold.
+- Rerun stability: 30 seeded mentions read by the current prompt are read again in signal batches, with the evaluation's id in the cache key, so the AI is asked afresh once (about 2 calls, through the limiter and budget) and not again if the evaluation resumes. Reported: agreement on sentiment direction (positive, neutral, negative) for readings given both times, and on the exact set of aspects.
+- Perturbation: without the mentions the AI flagged as suspected promotions, without each restaurant's most upvoted mention, and with one mention per author (the most upvoted). Over the restaurants with a headline, ranked as in the results table with ties broken by name; reported as Kendall tau and top-10 overlap.
+- Each report row has its number, a short detail and one plain sentence written from the numbers. The report is stored on the evaluation with the model, prompt version, seed and the restaurant and mention counts.
+
 ### External limits
 
 | Service | Internal cap | At cap |
@@ -201,7 +209,7 @@ All numeric limits live in one settings file.
 - `restaurants`: canonical name, aliases, area, cuisine, common-word flag, last collected time and the search that collected it (so a restarted search does not treat its own collection as reused), Instagram coverage.
 - `mentions`: stable id (hash of platform, source id, restaurant and span offset), restaurant, platform, source type, URL, raw and clean text, relevant sentence, parent context, language and script, upvotes, timestamp, salted author hash, flags, exclusion reason, signal, model, prompt version.
 - `restaurant_scores`: latest per-restaurant aggregates (per-aspect totals of weights, weighted sentiment, squared weights, authors, platforms and sentiment counts, from which shrunk scores are computed), the evidence summary and evidence notes, and the cited explanation (or the reason it was omitted) with the headline it explains, each with its model and prompt version, used to build snapshots and partial results.
-- `evaluations`: report payload and timestamp.
+- `evaluations`: status, queue place (shared with searches), status note and resume time, timestamps, report payload.
 - `api_cache`, `budget_usage`, `schema_migrations`.
 
 ### API contract
