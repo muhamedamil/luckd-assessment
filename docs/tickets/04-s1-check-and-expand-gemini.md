@@ -20,4 +20,5 @@
 - `backend/ai/checked_calls.ask_checked` is the path every later AI stage should use: it checks the answer *before* it is cached, so a rejected answer is charged but never reused, and Retry asks again.
 - Variations live in `searches.variations` (migration 004) as `{"queries", "model", "prompt_version"}`. An out-of-scope question stores an empty list there, so the decision is still traceable. The polite reply goes in `status_note`; `mark_completed` no longer always clears the note.
 - Errors that subclass `backend/core/errors.UserFacingError` fail the search with their own note. Other errors still get the generic note.
-- Not yet verified against the live Gemini API: no key was configured. The fixtures are hand-written in the `generateContent` response shape. Before ticket 05, set `GEMINI_API_KEY`, confirm the model id `gemini-3.5-flash-lite` in AI Studio, run one search, and replace the fixtures with real recordings if the shape differs.
+- Verified against the live Gemini API with model `gemini-3.5-flash-lite`: "best pizza in Mumbai" completed as `out_of_scope` with the polite reply, and "where to get good dosa in Jayanagar" returned two variations ("best dosa in Jayanagar Bangalore", "top places for dosa Jayanagar"). Each used one Gemini call and no Reddit calls. The test fixtures are hand-written in the same response shape.
+
