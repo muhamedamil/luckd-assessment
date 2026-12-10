@@ -24,6 +24,26 @@ ai:
   # Confirm the model id in Google AI Studio before relying on it.
   model: gemini-3.5-flash-lite
 
+reddit:
+  # Searched together in one multi-subreddit request per query. Check them
+  # with `uv run python -m backend.reddit.verify_subreddits` and remove any
+  # that do not exist: one bad name can fail the whole request.
+  subreddits: [bangalore, bengaluru, BangaloreFood, bangalorefoodies]
+  # Results asked for per query; Reddit returns at most 100 in one page.
+  search_results_per_query: 100
+  # The broad pass keeps this many threads after merging the queries.
+  broad_pass_threads: 60
+  # Comments asked for per thread, sorted by top, top level only.
+  comments_per_thread: 100
+  # "Load more" requests per thread for top-level comments beyond the first page.
+  more_comments_requests_per_thread: 1
+  # Comment ids sent in one "load more" request (Reddit's limit is 100).
+  more_comments_batch_size: 100
+  # Retries after a Reddit 5xx or network error: exponential backoff from
+  # this base, plus up to one base of random jitter.
+  server_error_retries: 5
+  server_error_backoff_base_seconds: 2
+
 # Every external call goes through these limits. Usage is counted per call in
 # `usage_unit`; a cap left out (or null) does not apply to that service.
 # `day_resets_in` is the time zone whose midnight starts a new usage day.

@@ -38,6 +38,27 @@ class ServiceLimits:
 
 
 @dataclass(frozen=True)
+class RedditSettings:
+    """What the Reddit stages ask for and the credentials they use.
+
+    Credentials are None when unset: the app still starts, and a search
+    that reaches Reddit fails with a note saying what to set.
+    """
+
+    client_id: str | None
+    client_secret: str | None
+    user_agent: str
+    subreddits: tuple[str, ...]
+    search_results_per_query: int
+    broad_pass_threads: int
+    comments_per_thread: int
+    more_comments_requests_per_thread: int
+    more_comments_batch_size: int
+    server_error_retries: int
+    server_error_backoff_base_seconds: float
+
+
+@dataclass(frozen=True)
 class Settings:
     """Runtime configuration for the backend."""
 
@@ -55,6 +76,7 @@ class Settings:
     gemini_api_key: str | None
     max_concurrent_requests: int
     services: dict[str, ServiceLimits]
+    reddit: RedditSettings
 
 
 def load_settings(database_url: str | None = None) -> Settings:
@@ -90,6 +112,7 @@ def load_settings(database_url: str | None = None) -> Settings:
             name: _parse_service_limits(name, raw)
             for name, raw in external_calls["services"].items()
         },
+        reddit=_parse_reddit_settings(config["reddit"]),
     )
 
 
@@ -132,6 +155,32 @@ def _parse_service_limits(name: str, raw: dict[str, Any]) -> ServiceLimits:
     except (KeyError, TypeError, ValueError) as error:
         raise SettingsError(
             f"Invalid limits for service {name!r} in settings.yaml: {error}"
+        ) from error
+
+
+def _parse_reddit_settings(raw: dict[str, Any]) -> RedditSettings:
+    try:
+        return RedditSettings(
+            client_id=os.environ.get("REDDIT_CLIENT_ID") or None,
+            client_secret=os.environ.get("REDDIT_CLIENT_SECRET") or None,
+            user_agent=os.environ.get("REDDIT_USER_AGENT")
+            or "bengaluru-restaurant-search/0.1",
+            subreddits=tuple(str(name) for name in raw["subreddits"]),
+            search_results_per_query=int(raw["search_results_per_query"]),
+            broad_pass_threads=int(raw["broad_pass_threads"]),
+            comments_per_thread=int(raw["comments_per_thread"]),
+            more_comments_requests_per_thread=int(
+                raw["more_comments_requests_per_thread"]
+            ),
+            more_comments_batch_size=int(raw["more_comments_batch_size"]),
+            server_error_retries=int(raw["server_error_retries"]),
+            server_error_backoff_base_seconds=float(
+                raw["server_error_backoff_base_seconds"]
+            ),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid reddit settings in settings.yaml: {error}"
         ) from error
 
 
