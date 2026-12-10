@@ -26,3 +26,15 @@ class FakeClock:
     def advance(self, **delta: float) -> None:
         """Move time forward, e.g. `advance(minutes=5)`."""
         self._now += timedelta(**delta)
+
+
+class FakeAiService:
+    """Stands in for the Gemini API: answers every request and counts calls."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def score(self, item: str) -> dict[str, object]:
+        """Return a canned score for `item`, counting the call."""
+        self.calls += 1
+        return {"item": item, "score": 0.5}

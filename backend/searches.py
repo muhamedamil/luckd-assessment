@@ -108,6 +108,40 @@ class SearchRepository:
             (stages_completed, Jsonb(counts), search_id),
         )
 
+    def record_counts(self, search_id: UUID, counts: dict[str, Any]) -> None:
+        """Persist live counts in the middle of a stage."""
+        self._execute(
+            "update searches set counts = %s where id = %s",
+            (Jsonb(counts), search_id),
+        )
+
+    def mark_paused(self, search_id: UUID, note: str, resume_at: datetime) -> None:
+        """Pause a running search until `resume_at`, keeping its progress."""
+        self._execute(
+            "update searches set status = 'paused', status_note = %s,"
+            " resume_at = %s where id = %s",
+            (note, resume_at, search_id),
+        )
+
+    def resume_due(self, now: datetime) -> list[UUID]:
+        """Set paused searches whose resume time has passed back to running."""
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                "update searches set status = 'running', status_note = null,"
+                " resume_at = null"
+                " where status = 'paused' and resume_at <= %s returning id",
+                (now,),
+            ).fetchall()
+        return [row[0] for row in rows]
+
+    def has_paused(self) -> bool:
+        """Return whether any search is paused, which holds the queue."""
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "select exists (select 1 from searches where status = 'paused')"
+            ).fetchone()
+        return bool(row and row[0])
+
     def mark_completed(
         self,
         search_id: UUID,

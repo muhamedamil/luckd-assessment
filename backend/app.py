@@ -17,6 +17,7 @@ from backend.api_models import (
 )
 from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
+from backend.core.guarded_calls import build_guarded_services
 from backend.pipeline import Stage, stage_descriptions
 from backend.searches import Search, SearchRepository
 from backend.settings import Settings, load_settings
@@ -44,11 +45,14 @@ def create_app(
         pool = open_pool(resolved_settings)
         apply_migrations(pool)
         searches = SearchRepository(pool)
+        services = build_guarded_services(resolved_settings, pool, resolved_clock)
         worker = Worker(
             searches=searches,
             stages=resolved_stages,
             clock=resolved_clock,
+            services=services,
             idle_poll_seconds=resolved_settings.worker_idle_poll_seconds,
+            paused_check_seconds=resolved_settings.paused_check_seconds,
         )
         app.state.searches = searches
         app.state.worker = worker

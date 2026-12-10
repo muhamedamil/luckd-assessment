@@ -1,20 +1,28 @@
 """The ordered stages of a run and the contract each stage implements."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from backend.core.clock import Clock
+from backend.core.guarded_calls import GuardedService
 from backend.searches import Search
 
 
 @dataclass(frozen=True)
 class StageContext:
-    """Everything a stage may read while running for one search."""
+    """Everything a stage may use while running for one search.
+
+    External calls go only through `services` (keyed by service name), so
+    they are cached, budgeted and rate limited. `record_progress` saves
+    live counts mid-stage; they stay visible if the stage pauses or fails.
+    """
 
     search: Search
     counts: dict[str, Any]
     clock: Clock
+    services: Mapping[str, GuardedService]
+    record_progress: Callable[[dict[str, Any]], None]
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,8 @@ Start the database with `docker compose up -d` and set `TEST_DATABASE_URL`
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 
 import psycopg
@@ -15,7 +16,8 @@ from fastapi.testclient import TestClient
 from psycopg.conninfo import conninfo_to_dict
 
 from backend.app import create_app
-from backend.settings import load_settings
+from backend.pipeline import Stage
+from backend.settings import Settings, load_settings
 from backend.worker import Worker
 from tests.fakes import FakeClock
 
@@ -51,20 +53,53 @@ class Harness:
     clock: FakeClock
 
 
+_TABLES_TO_EMPTY = ("searches", "budget_usage", "api_cache")
+
+StartApp = Callable[..., AbstractContextManager[Harness]]
+
+
 @pytest.fixture
-def harness(test_database_url: str) -> Iterator[Harness]:
-    """Start the app with a fake clock and no background thread."""
+def empty_database(test_database_url: str) -> str:
+    """Empty every data table so each test starts from nothing."""
     with psycopg.connect(test_database_url, autocommit=True) as conn:
-        conn.execute(
-            "do $$ begin"
-            " if to_regclass('public.searches') is not null then"
-            " truncate searches; end if; end $$"
+        for table in _TABLES_TO_EMPTY:
+            conn.execute(
+                f"do $$ begin if to_regclass('public.{table}') is not null then"
+                f" truncate {table}; end if; end $$"
+            )
+    return test_database_url
+
+
+@pytest.fixture
+def start_app(empty_database: str) -> StartApp:
+    """Start the app on demand; starting it twice simulates a restart.
+
+    Pass `stages` to replace the pipeline, `settings` to change caps, and
+    `clock` to share time across restarts. The database is not emptied
+    between starts within one test.
+    """
+
+    @contextmanager
+    def start(
+        clock: FakeClock | None = None,
+        stages: list[Stage] | None = None,
+        settings: Settings | None = None,
+    ) -> Iterator[Harness]:
+        resolved_clock = clock or FakeClock()
+        app = create_app(
+            settings=settings or load_settings(database_url=empty_database),
+            clock=resolved_clock,
+            stages=stages,
+            start_worker=False,
         )
-    clock = FakeClock()
-    app = create_app(
-        settings=load_settings(database_url=test_database_url),
-        clock=clock,
-        start_worker=False,
-    )
-    with TestClient(app) as client:
-        yield Harness(client=client, worker=app.state.worker, clock=clock)
+        with TestClient(app) as client:
+            yield Harness(client=client, worker=app.state.worker, clock=resolved_clock)
+
+    return start
+
+
+@pytest.fixture
+def harness(start_app: StartApp) -> Iterator[Harness]:
+    """Start the app with the default stages, a fake clock and no thread."""
+    with start_app() as started:
+        yield started

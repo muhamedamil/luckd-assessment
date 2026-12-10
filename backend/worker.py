@@ -2,10 +2,15 @@
 
 import logging
 import threading
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+from typing import Any
 
 import psycopg
 
+from backend.core.budget import BudgetExceededError
 from backend.core.clock import Clock
+from backend.core.guarded_calls import GuardedService
 from backend.pipeline import Stage, StageContext
 from backend.searches import Search, SearchRepository
 
@@ -22,7 +27,9 @@ class Worker:
 
     `process_one_step` advances the next search by exactly one stage, which
     lets tests drive the worker synchronously. `run_forever` repeats it on a
-    background thread.
+    background thread. A paused search holds the queue until its resume
+    time; paused searches are checked on the first step after startup and
+    then every `paused_check_seconds`.
     """
 
     def __init__(
@@ -30,15 +37,23 @@ class Worker:
         searches: SearchRepository,
         stages: list[Stage],
         clock: Clock,
+        services: Mapping[str, GuardedService],
         idle_poll_seconds: float,
+        paused_check_seconds: float,
     ) -> None:
         self._searches = searches
         self._stages = stages
         self._clock = clock
+        self._services = services
         self._idle_poll_seconds = idle_poll_seconds
+        self._paused_check_interval = timedelta(seconds=paused_check_seconds)
+        self._next_paused_check: datetime | None = None
 
     def process_one_step(self) -> bool:
         """Run the next stage of the next search; return False if idle."""
+        self._resume_due_paused_searches()
+        if self._searches.has_paused():
+            return False
         search = self._searches.next_to_process()
         if search is None:
             return False
@@ -70,15 +85,36 @@ class Worker:
                 stop_event.wait(self._idle_poll_seconds)
         logger.info("Worker stopped")
 
+    def _resume_due_paused_searches(self) -> None:
+        now = self._clock.now()
+        if self._next_paused_check is not None and now < self._next_paused_check:
+            return
+        self._next_paused_check = now + self._paused_check_interval
+        for search_id in self._searches.resume_due(now):
+            logger.info("search=%s resumed after pause", search_id)
+
     def _run_next_stage(self, search: Search) -> None:
         stage = self._stages[search.stages_completed]
+        live_counts = dict(search.counts)
+
+        def record_progress(progress: dict[str, Any]) -> None:
+            live_counts.update(progress)
+            self._searches.record_counts(search.id, live_counts)
+
         context = StageContext(
-            search=search, counts=dict(search.counts), clock=self._clock
+            search=search,
+            counts=dict(search.counts),
+            clock=self._clock,
+            services=self._services,
+            record_progress=record_progress,
         )
         try:
             result = stage.run(context)
         except psycopg.OperationalError:
             raise
+        except BudgetExceededError as exceeded:
+            self._stop_at_cap(search, stage, exceeded)
+            return
         except Exception:
             # Translate any stage bug or unexpected error into a failed search
             # with a plain note; the details stay in the log only.
@@ -88,7 +124,7 @@ class Worker:
             )
             return
 
-        counts = {**search.counts, **result.counts}
+        counts = {**live_counts, **result.counts}
         stages_completed = search.stages_completed + 1
         logger.info(
             "search=%s stage=%s done (%d/%d)",
@@ -114,3 +150,29 @@ class Worker:
             run_summary=None,
         )
         logger.info("search=%s completed outcome=%s", search.id, outcome)
+
+    def _stop_at_cap(
+        self, search: Search, stage: Stage, exceeded: BudgetExceededError
+    ) -> None:
+        """Pause until the cap resets, or fail if it never resets in this run.
+
+        Stages that can carry on without a service (Instagram's spend caps)
+        catch the error themselves; one that reaches here has no way forward.
+        """
+        if exceeded.resume_at is None:
+            logger.warning(
+                "search=%s stage=%s service=%s spend cap reached; failing",
+                search.id,
+                stage.key,
+                exceeded.service,
+            )
+            self._searches.mark_failed(search.id, exceeded.note, self._clock.now())
+            return
+        self._searches.mark_paused(search.id, exceeded.note, exceeded.resume_at)
+        logger.info(
+            "search=%s stage=%s service=%s paused until %s",
+            search.id,
+            stage.key,
+            exceeded.service,
+            exceeded.resume_at.isoformat(),
+        )
