@@ -46,11 +46,23 @@ def snapshot_stage(
         ranked = results.restaurants
         with_headline = sum(1 for row in ranked if row["headline"]["score"] is not None)
         with_summary = sum(1 for row in ranked if row["summary"] is not None)
+        with_explanation = sum(
+            1
+            for row in ranked
+            if row["explanation"] and row["explanation"]["sentences"]
+        )
+        explanations_omitted = sum(
+            1
+            for row in ranked
+            if row["explanation"] and row["explanation"]["omitted_reason"]
+        )
         run_summary = {
             "restaurants_ranked": len(ranked),
             "restaurants_with_score": with_headline,
             "restaurants_not_enough_evidence": len(ranked) - with_headline,
             "restaurants_with_summary": with_summary,
+            "restaurants_with_explanation": with_explanation,
+            "explanations_omitted": explanations_omitted,
             "restaurants_unscored": results.unscored,
             "mentions_kept": kept,
             "mentions_scored": read,
@@ -61,11 +73,13 @@ def snapshot_stage(
         }
         logger.info(
             "search=%s stage=snapshot ranked=%d with_score=%d with_summary=%d"
-            " unscored=%d",
+            " explained=%d omitted=%d unscored=%d",
             search.id,
             len(ranked),
             with_headline,
             with_summary,
+            with_explanation,
+            explanations_omitted,
             len(results.unscored),
         )
         return StageResult(

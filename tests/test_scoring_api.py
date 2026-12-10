@@ -134,9 +134,17 @@ def test_hitting_the_daily_ai_cap_mid_scoring_pauses_with_partial_results(
         partial = paused["partial_results"]
         panel = _evidence(app.client, search_id, partial["restaurants"][0]["id"])
 
+        # The rest of S7 (summaries, explanations) can need more than one
+        # day's calls: each reset resumes the run where it paused.
         clock.advance(hours=2, minutes=1)
         app.worker.run_until_idle()
         finished = _get(app.client, search_id)
+        for _ in range(3):
+            if finished["status"] != "paused":
+                break
+            clock.advance(hours=24)
+            app.worker.run_until_idle()
+            finished = _get(app.client, search_id)
 
     assert paused["status"] == "paused"
     assert "Traceback" not in paused["status_note"]

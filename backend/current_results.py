@@ -40,6 +40,7 @@ def current_results(
     ids = [entry.restaurant_id for entry in frozen]
     totals = scores.current(ids)
     summaries = scores.current_summaries(ids)
+    explanations = scores.current_explanations(ids)
     kept = mentions.kept_counts(ids)
     to_rank = [
         RestaurantToRank(
@@ -51,6 +52,7 @@ def current_results(
             instagram_coverage=NO_INSTAGRAM,
             stats=totals[entry.restaurant_id],
             summary=summaries.get(entry.restaurant_id),
+            explanation=explanations.get(entry.restaurant_id),
         )
         for entry in frozen
         if entry.restaurant_id in totals

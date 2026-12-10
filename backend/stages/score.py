@@ -1,6 +1,7 @@
 """Stage S7: have the AI read every kept mention, then total each restaurant.
 
-Restaurants left without a headline then get an evidence summary.
+Restaurants left without a headline then get an evidence summary, and
+those with one a cited explanation.
 """
 
 import logging
@@ -21,6 +22,11 @@ from backend.scoring.signals import (
     signal_payload,
 )
 from backend.settings import ScoringSettings
+from backend.stages.explain import (
+    EXPLANATION_PROMPT_NAME,
+    ExplanationCounts,
+    write_explanations,
+)
 from backend.stages.summarize import SUMMARY_PROMPT_NAME, write_evidence_summaries
 
 logger = logging.getLogger(__name__)
@@ -45,6 +51,7 @@ def score_stage(
     """
     prompt = load_prompt(SCORE_PROMPT_NAME)
     summary_prompt = load_prompt(SUMMARY_PROMPT_NAME)
+    explanation_prompt = load_prompt(EXPLANATION_PROMPT_NAME)
 
     def score(context: StageContext) -> StageResult:
         search = context.search
@@ -59,6 +66,7 @@ def score_stage(
         current = scores.current(ids)
         batches_asked = 0
         summaries_stored = 0
+        explanations = ExplanationCounts()
 
         def finish(restaurant_id: UUID) -> None:
             scored = mentions.scored([restaurant_id]).get(restaurant_id, [])
@@ -78,6 +86,8 @@ def score_stage(
                 "restaurants_scored": len(scores.current(ids)),
                 "signal_batches": batches_asked,
                 "evidence_summaries": summaries_stored,
+                "explanations": explanations.explained,
+                "explanations_omitted": explanations.omitted,
             }
 
         # Nothing to read (reused, or read before a pause) but no totals yet.
@@ -98,25 +108,26 @@ def score_stage(
                     finish(item.restaurant_id)
             context.record_progress(progress())
 
+        names = {target.restaurant_id: target.name for target in targets}
         summaries_stored = write_evidence_summaries(
-            context,
-            ai_client,
-            summary_prompt,
-            settings,
-            mentions,
-            scores,
-            {target.restaurant_id: target.name for target in targets},
+            context, ai_client, summary_prompt, settings, mentions, scores, names
+        )
+        context.record_progress(progress())
+        explanations = write_explanations(
+            context, ai_client, explanation_prompt, settings, mentions, scores, names
         )
         counts = progress()
         logger.info(
             "search=%s stage=score restaurants=%d read=%d failed=%d batches=%d"
-            " summaries=%d",
+            " summaries=%d explanations=%d omitted=%d",
             search.id,
             counts["restaurants_scored"],
             counts["mentions_scored"],
             counts["mentions_failed"],
             batches_asked,
             summaries_stored,
+            explanations.explained,
+            explanations.omitted,
         )
         return StageResult(counts=counts)
 

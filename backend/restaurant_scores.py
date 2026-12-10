@@ -1,4 +1,4 @@
-"""Persistence for each restaurant's latest evidence totals and summary."""
+"""Persistence for each restaurant's totals, summary and explanation."""
 
 from datetime import datetime
 from typing import Any
@@ -64,6 +64,32 @@ class RestaurantScoreRepository:
                 " join restaurants r on r.id = s.restaurant_id"
                 " where s.restaurant_id = any(%s) and s.summary is not null"
                 " and s.summarized_at >= coalesce(r.last_collected_at, '-infinity')",
+                (restaurant_ids,),
+            ).fetchall()
+        return {row[0]: row[1] for row in rows}
+
+    def save_explanation(
+        self, restaurant_id: UUID, explanation: dict[str, Any], explained_at: datetime
+    ) -> None:
+        """Store a restaurant's explanation (or why it has none), replacing any.
+
+        The restaurant's totals must be stored first.
+        """
+        with self._pool.connection() as conn:
+            conn.execute(
+                "update restaurant_scores set explanation = %s, explained_at = %s"
+                " where restaurant_id = %s",
+                (Jsonb(explanation), explained_at, restaurant_id),
+            )
+
+    def current_explanations(self, restaurant_ids: list[UUID]) -> dict[UUID, Any]:
+        """Return the explanations up to date with each restaurant's mentions."""
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                "select s.restaurant_id, s.explanation from restaurant_scores s"
+                " join restaurants r on r.id = s.restaurant_id"
+                " where s.restaurant_id = any(%s) and s.explanation is not null"
+                " and s.explained_at >= coalesce(r.last_collected_at, '-infinity')",
                 (restaurant_ids,),
             ).fetchall()
         return {row[0]: row[1] for row in rows}

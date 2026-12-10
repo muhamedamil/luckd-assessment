@@ -2,7 +2,7 @@
 
 import json
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -43,8 +43,10 @@ class FakeGeminiClient:
     repeats its last fixture. Mention signals depend on the exact texts
     in each batch, so with no `score_mentions` fixtures they are read by
     a small keyword rule instead (`synthetic_signals`); evidence
-    summaries are written the same way (`synthetic_summaries`). Counts calls per
-    prompt and keeps each user input, so tests can check that a cached
+    summaries and explanations are written the same way
+    (`synthetic_summaries`, `synthetic_explanations`); `explain_scores`
+    replaces the explanation writer, so a test can make it misbehave.
+    Counts calls per prompt and keeps each user input, so tests can check that a cached
     answer made no call.
     """
 
@@ -57,6 +59,7 @@ class FakeGeminiClient:
         disambiguate_names: Sequence[str] = DEFAULT_DISAMBIGUATE_FIXTURES,
         resolve_mentions: Sequence[str] = DEFAULT_RESOLVE_FIXTURES,
         score_mentions: Sequence[str] = (),
+        explain_scores: Callable[[dict[str, Any]], Any] | None = None,
     ) -> None:
         self._queues = {
             "check_and_expand": list(check_fixtures),
@@ -65,7 +68,9 @@ class FakeGeminiClient:
             "resolve_mentions": list(resolve_mentions),
             "score_mentions": list(score_mentions),
             "summarize_evidence": [],
+            "explain_scores": [],
         }
+        self._explain = explain_scores or synthetic_explanations
         self._prompt_by_text = {load_prompt(name).text: name for name in self._queues}
         self.user_inputs: list[str] = []
         self.calls_by_prompt: Counter[str] = Counter()
@@ -89,6 +94,8 @@ class FakeGeminiClient:
             return synthetic_signals(json.loads(user_input))
         if prompt == "summarize_evidence" and not queue:
             return synthetic_summaries(json.loads(user_input))
+        if prompt == "explain_scores":
+            return self._explain(json.loads(user_input))
         name = queue.pop(0) if len(queue) > 1 else queue[0]
         answer = parse_answer_json(recorded_response(name))
         if prompt == "extract_names":
@@ -160,6 +167,34 @@ def synthetic_summaries(sent: dict[str, Any]) -> dict[str, Any]:
                 },
             }
             for restaurant in sent["restaurants"]
+        ]
+    }
+
+
+def synthetic_explanations(sent: dict[str, Any]) -> dict[str, Any]:
+    """Answer an explain_scores batch with three sentences per restaurant.
+
+    The first cites every mention sent for the restaurant; the other
+    two cite its first and its last mention.
+    """
+    return {
+        "restaurants": [
+            {
+                "id": restaurant["id"],
+                "sentences": [
+                    {
+                        "text": f"Built from {len(ids)} mentions.",
+                        "mention_ids": ids,
+                    },
+                    {
+                        "text": "The first mention sets the tone.",
+                        "mention_ids": ids[:1],
+                    },
+                    {"text": "The last one agrees.", "mention_ids": ids[-1:]},
+                ],
+            }
+            for restaurant in sent["restaurants"]
+            if (ids := [m["id"] for m in restaurant["mentions"]])
         ]
     }
 

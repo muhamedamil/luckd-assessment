@@ -122,6 +122,9 @@ class ScoringSettings:
     summary_mentions: int
     summary_mention_chars: int
     summary_note_mentions: int
+    explanation_batch_size: int
+    explanation_mentions_per_reading: int
+    explanation_mention_chars: int
 
 
 @dataclass(frozen=True)
@@ -321,6 +324,9 @@ def _parse_scoring_settings(raw: dict[str, Any]) -> ScoringSettings:
         "summary_mentions",
         "summary_mention_chars",
         "summary_note_mentions",
+        "explanation_batch_size",
+        "explanation_mentions_per_reading",
+        "explanation_mention_chars",
     }
     try:
         return ScoringSettings(

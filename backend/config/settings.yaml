@@ -140,6 +140,12 @@ scoring:
   # Evidence notes for readings without a score: the most upvoted
   # mentions giving that reading sent for each.
   summary_note_mentions: 8
+  # Explanations for restaurants with a headline: restaurants per AI call,
+  # and for each reading the weightiest mentions giving it (half positive,
+  # half negative where both exist), cut to this many characters.
+  explanation_batch_size: 3
+  explanation_mentions_per_reading: 8
+  explanation_mention_chars: 300
 
 # Every external call goes through these limits. Usage is counted per call in
 # `usage_unit`; a cap left out (or null) does not apply to that service.

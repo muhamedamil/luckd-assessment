@@ -31,6 +31,9 @@ class RestaurantToRank:
     # The stored evidence summary and notes: the summary is shown only
     # without a headline, a note only on a reading without a score.
     summary: Mapping[str, Any] | None = None
+    # The stored explanation (or why it was omitted): shown only while it
+    # explains the headline the row carries.
+    explanation: Mapping[str, Any] | None = None
 
 
 def ranked_results(
@@ -80,6 +83,7 @@ def result_row(
         "mention_count": restaurant.mention_count,
         "instagram_coverage": restaurant.instagram_coverage,
         "summary": _shown_summary(restaurant.summary, score.headline),
+        "explanation": _shown_explanation(restaurant.explanation, score.headline),
     }
 
 
@@ -102,6 +106,19 @@ def _shown_summary(
     if summary is None or headline is not None or not summary.get("sentences"):
         return None
     return {key: value for key, value in summary.items() if key != "notes"}
+
+
+def _shown_explanation(
+    explanation: Mapping[str, Any] | None, headline: float | None
+) -> dict[str, Any] | None:
+    """The explanation, only if it was written for this very headline."""
+    if (
+        explanation is None
+        or headline is None
+        or explanation.get("headline") != _rounded(headline)
+    ):
+        return None
+    return dict(explanation)
 
 
 def _rounded(score: float | None) -> float | None:
