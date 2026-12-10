@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { runSearchAgain, type SearchDetail } from '../api'
 import { useSearch } from '../hooks'
+import { HowChosen } from './HowChosen'
 import { ProgressCard } from './ProgressCard'
 import { ResultsTable } from './ResultsTable'
 
@@ -107,6 +108,22 @@ function SearchBody({ search, onChanged }: { search: SearchDetail; onChanged: ()
       </section>
     )
   }
+  if (search.outcome === 'not_enough_discussion') {
+    const candidates = search.result_snapshot?.candidates ?? []
+    return (
+      <>
+        <section className="rounded-2xl border border-line bg-white p-6">
+          <h3 className="font-medium text-ink">Not enough discussion to compare</h3>
+          <p className="mt-2 text-ink">{search.status_note}</p>
+        </section>
+        <HowChosen
+          search={search}
+          defaultOpen
+          restaurants={candidates.map((candidate) => ({ ...candidate, key: candidate.name }))}
+        />
+      </>
+    )
+  }
   if (search.outcome !== 'results' || !search.result_snapshot) {
     return (
       <p className="rounded-2xl border border-line bg-white p-6 text-ink">
@@ -114,15 +131,26 @@ function SearchBody({ search, onChanged }: { search: SearchDetail; onChanged: ()
       </p>
     )
   }
+  const frozen = search.frozen_list.map((restaurant) => ({
+    ...restaurant,
+    key: restaurant.restaurant_id,
+  }))
+  if (search.result_snapshot.unscored) {
+    return (
+      <>
+        <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-ink">
+          Scoring is not built yet, so these restaurants have no scores. They are the restaurants
+          discussed for this search, most discussed first.
+        </p>
+        <HowChosen search={search} restaurants={frozen} defaultOpen />
+      </>
+    )
+  }
   return (
     <>
-      {search.result_snapshot.is_stub && (
-        <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-ink">
-          Placeholder data: the pipeline stages are stubs until the real ones are built.
-        </p>
-      )}
       <p className="text-sm text-muted">Restaurants discussed for this search, ranked by evidence-backed score.</p>
       <ResultsTable restaurants={search.result_snapshot.restaurants} />
+      <HowChosen search={search} restaurants={frozen} />
     </>
   )
 }

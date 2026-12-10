@@ -46,9 +46,35 @@ export interface RestaurantResult {
   instagram_coverage: 'full' | 'partial' | 'none'
 }
 
+/** A restaurant that came up in a search stopped before scoring. */
+export interface UnscoredCandidate {
+  rank: number
+  name: string
+  area: string | null
+  threads: number
+  authors: number
+  upvotes: number
+  /** Discussed in enough threads by enough people to be frozen. */
+  qualifies: boolean
+}
+
 export interface ResultSnapshot {
   restaurants: RestaurantResult[]
-  is_stub?: boolean
+  /** True until the scoring stages exist: the frozen list has no scores yet. */
+  unscored?: boolean
+  /** Set when the search ended with not enough discussion. */
+  candidates?: UnscoredCandidate[]
+}
+
+/** One restaurant of the frozen list and the discussion it was chosen by. */
+export interface FrozenRestaurant {
+  rank: number
+  restaurant_id: string
+  name: string
+  area: string | null
+  threads: number
+  authors: number
+  upvotes: number
 }
 
 /** How many of the broad pass's kept Reddit threads one query found. */
@@ -78,6 +104,8 @@ export interface SearchDetail {
   variations: string[]
   /** The question and each variation with the threads it found; empty until searched. */
   threads_per_query: QueryThreads[]
+  /** The restaurants frozen for this search, most discussed first. */
+  frozen_list: FrozenRestaurant[]
 }
 
 export interface ServiceUsage {
@@ -170,6 +198,7 @@ function withListDefaults(search: SearchDetail): SearchDetail {
     stages: search.stages ?? [],
     variations: search.variations ?? [],
     threads_per_query: search.threads_per_query ?? [],
+    frozen_list: search.frozen_list ?? [],
   }
 }
 
