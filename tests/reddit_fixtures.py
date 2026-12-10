@@ -2,7 +2,8 @@
 
 Fixture files are named after the request: `search_<query slug>.json`,
 `thread_<id>.json` and `more_<thread id>.json`. A search with no file of
-its own answers with `search_default.json`. Record real ones with
+its own answers with `search_default.json`, or `search_by_name.json` when
+it looks a restaurant up by quoted name (stage S5). Record real ones with
 `uv run python -m tests.record_reddit_fixtures "<question>"`.
 """
 
@@ -24,6 +25,11 @@ def fixture_name(path: str, params: dict[str, Any]) -> str:
     if path == "api/morechildren":
         return "more_" + str(params["link_id"]).removeprefix("t3_")
     raise ValueError(f"No fixture naming rule for Reddit path {path!r}")
+
+
+def is_name_search(params: dict[str, Any]) -> bool:
+    """Return whether a search request looks a restaurant up by quoted name."""
+    return str(params.get("q", "")).startswith('"')
 
 
 def slug(text: str) -> str:
@@ -65,5 +71,6 @@ class FakeRedditClient:
             raise pending.pop()
         fixture = self._fixtures_dir / f"{stem}.json"
         if not fixture.exists() and stem.startswith("search_"):
-            fixture = self._fixtures_dir / "search_default.json"
+            fallback = "search_by_name" if is_name_search(params) else "search_default"
+            fixture = self._fixtures_dir / f"{fallback}.json"
         return json.loads(fixture.read_text(encoding="utf-8"))

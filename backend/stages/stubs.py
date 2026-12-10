@@ -7,11 +7,6 @@ while later tickets replace them one at a time with the real stages.
 from backend.pipeline import StageContext, StageResult
 
 
-def collect(context: StageContext) -> StageResult:
-    """Pretend to collect mentions for each frozen restaurant."""
-    return StageResult(counts={"mentions_collected": 0, "restaurants_reused": 0})
-
-
 def clean(context: StageContext) -> StageResult:
     """Pretend to clean the collected mentions."""
     return StageResult(counts={"mentions_kept": 0})

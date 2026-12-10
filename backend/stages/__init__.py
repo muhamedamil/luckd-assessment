@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from backend.ai.gemini import AiClient
 from backend.frozen_lists import FrozenListRepository
+from backend.mentions import MentionRepository
 from backend.pipeline import Stage, StageContext, StageFunction, StageResult
 from backend.reddit.client import RedditClient
 from backend.restaurants import RestaurantRepository
@@ -13,6 +14,7 @@ from backend.settings import Settings
 from backend.stages import stubs
 from backend.stages.broad_pass import broad_pass_stage
 from backend.stages.check_and_expand import check_and_expand_stage
+from backend.stages.collect import collect_stage
 from backend.stages.extract_names import extract_names_stage
 from backend.stages.freeze import freeze_stage
 
@@ -25,6 +27,7 @@ class StageStores:
     search_candidates: SearchCandidateRepository
     restaurants: RestaurantRepository
     frozen_lists: FrozenListRepository
+    mentions: MentionRepository
 
 
 def default_stages(
@@ -76,7 +79,17 @@ def default_stages(
                 stores.frozen_lists,
             ),
         ),
-        Stage("collect", "Collect mentions per restaurant", stub(stubs.collect)),
+        Stage(
+            "collect",
+            "Collect mentions per restaurant",
+            collect_stage(
+                reddit_client,
+                settings.reddit,
+                settings.collection,
+                settings.author_hash_salt,
+                stores.mentions,
+            ),
+        ),
         Stage("clean", "Clean the evidence", stub(stubs.clean)),
         Stage("score", "Score quality, taste and value", stub(stubs.score)),
         Stage("snapshot", "Save the results", stub(stubs.snapshot)),

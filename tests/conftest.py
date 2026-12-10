@@ -24,6 +24,9 @@ from tests.gemini_fixtures import FakeGeminiClient
 from tests.reddit_fixtures import FakeRedditClient
 
 load_dotenv()
+# S5 hashes author handles with this salt; tests never need the real one.
+if not os.environ.get("AUTHOR_HASH_SALT"):
+    os.environ["AUTHOR_HASH_SALT"] = "test-salt"
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
@@ -61,6 +64,7 @@ class Harness:
 
 
 _TABLES_TO_EMPTY = (
+    "mentions",
     "search_frozen",
     "search_candidates",
     "restaurants",

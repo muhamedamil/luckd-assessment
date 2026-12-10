@@ -14,7 +14,9 @@ from backend.api_models import (
     CreateSearchRequest,
     CreateSearchResponse,
     FrozenRestaurantResponse,
+    MentionResponse,
     QueryThreads,
+    RestaurantEvidence,
     SearchDetail,
     SearchSummary,
     ServiceUsageResponse,
@@ -26,6 +28,7 @@ from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
 from backend.frozen_lists import FrozenListRepository
+from backend.mentions import MentionRepository
 from backend.pipeline import Stage, stage_descriptions
 from backend.reddit.client import PrawRedditClient, RedditClient
 from backend.restaurants import RestaurantRepository
@@ -64,6 +67,7 @@ def create_app(
             search_candidates=SearchCandidateRepository(pool),
             restaurants=RestaurantRepository(pool),
             frozen_lists=FrozenListRepository(pool),
+            mentions=MentionRepository(pool),
         )
         resolved_stages = stages or default_stages(
             ai_client or _gemini_client(resolved_settings),
@@ -83,6 +87,7 @@ def create_app(
         app.state.searches = searches
         app.state.search_threads = stores.search_threads
         app.state.frozen_lists = stores.frozen_lists
+        app.state.mentions = stores.mentions
         app.state.budget = BudgetLedger(pool, resolved_clock)
         app.state.settings = resolved_settings
         app.state.worker = worker
@@ -195,6 +200,56 @@ def run_search_again(search_id: UUID, request: Request) -> CreateSearchResponse:
     search = searches.create(original.query, request.app.state.clock.now())
     logger.info("search=%s queued to run %s again", search.id, original.id)
     return CreateSearchResponse(search_id=search.id, reused=False)
+
+
+@router.get(
+    "/searches/{search_id}/restaurants/{restaurant_id}",
+    response_model=RestaurantEvidence,
+)
+def get_restaurant_evidence(
+    search_id: UUID, restaurant_id: UUID, request: Request
+) -> RestaurantEvidence:
+    """Return the mentions behind one restaurant of a search's frozen list.
+
+    A finished search shows only mentions collected by the time it
+    finished, so a newer search's collection does not change it.
+    """
+    searches: SearchRepository = request.app.state.searches
+    search = _get_or_404(searches, search_id)
+    frozen_lists: FrozenListRepository = request.app.state.frozen_lists
+    restaurant = next(
+        (
+            entry
+            for entry in frozen_lists.frozen_list(search.id)
+            if entry.restaurant_id == restaurant_id
+        ),
+        None,
+    )
+    if restaurant is None:
+        raise HTTPException(
+            status_code=404, detail="That restaurant is not part of this search."
+        )
+    mentions: MentionRepository = request.app.state.mentions
+    return RestaurantEvidence(
+        restaurant_id=restaurant.restaurant_id,
+        name=restaurant.name,
+        area=restaurant.area,
+        mentions=[
+            MentionResponse(
+                id=mention.id,
+                platform=mention.platform,
+                source_type=mention.source_type,
+                url=mention.url,
+                text=mention.raw_text,
+                relevant_sentence=mention.relevant_sentence,
+                parent_context=mention.parent_context,
+                upvotes=mention.upvotes,
+                posted_at=mention.posted_at,
+                exclusion_reason=mention.exclusion_reason,
+            )
+            for mention in mentions.for_restaurant(restaurant_id, search.finished_at)
+        ],
+    )
 
 
 @router.get("/status", response_model=StatusResponse)

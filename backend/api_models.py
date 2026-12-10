@@ -95,6 +95,34 @@ class SearchDetail(BaseModel):
     frozen_list: list[FrozenRestaurantResponse]
 
 
+class MentionResponse(BaseModel):
+    """One mention in a restaurant's evidence panel."""
+
+    id: str
+    platform: str
+    # "post" or "comment" on Reddit.
+    source_type: str
+    url: str
+    text: str
+    # The sentence that names the restaurant; a substring of `text`.
+    relevant_sentence: str
+    # What a comment replies to: its thread's title and post, shortened.
+    parent_context: str | None
+    upvotes: int
+    posted_at: datetime
+    # Why the mention carries no weight; None while it counts.
+    exclusion_reason: str | None
+
+
+class RestaurantEvidence(BaseModel):
+    """A frozen restaurant of one search and the mentions behind it."""
+
+    restaurant_id: UUID
+    name: str
+    area: str | None
+    mentions: list[MentionResponse]
+
+
 class ServiceUsageResponse(BaseModel):
     """One service's usage against its cap, for the sidebar footer."""
 
