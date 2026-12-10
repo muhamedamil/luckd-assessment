@@ -214,6 +214,7 @@ function RunSummaryLine({ summary }: { summary: RunSummary }) {
   const notEnough = summary.restaurants_not_enough_evidence
   const summarized = summary.restaurants_with_summary ?? 0
   const failed = summary.mentions_failed
+  const omitted = summary.explanations_omitted ?? 0
   return (
     <p className="text-sm text-muted">
       {summary.restaurants_with_score} of {summary.restaurants_ranked} restaurants scored from{' '}
@@ -221,6 +222,7 @@ function RunSummaryLine({ summary }: { summary: RunSummary }) {
       {notEnough > 0 && `; ${notEnough} without enough evidence`}
       {summarized > 0 && ` (${summarized} summarized instead)`}
       {failed > 0 && `; ${failed} ${failed === 1 ? 'mention' : 'mentions'} the AI could not read`}
+      {omitted > 0 && `; ${omitted} ${omitted === 1 ? 'explanation' : 'explanations'} left out`}
       . Read by {summary.model} with prompt {summary.prompt_version}.
     </p>
   )

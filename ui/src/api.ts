@@ -61,6 +61,19 @@ export interface EvidenceSummary {
   prompt_version: string
 }
 
+/**
+ * Why a restaurant with a headline scored as it did, every sentence cited;
+ * or, when the AI's explanation failed its checks twice, the reason it has none.
+ */
+export interface Explanation {
+  sentences: SummarySentence[]
+  omitted_reason: string | null
+  /** The headline it explains. */
+  headline: number
+  model: string
+  prompt_version: string
+}
+
 /** One aspect of a restaurant and the evidence behind its score. */
 export interface AspectResult extends ScoreWithConfidence {
   /** Effective number of independent mentions. */
@@ -90,6 +103,8 @@ export interface RestaurantResult {
   instagram_coverage: 'full' | 'partial' | 'none'
   /** Set only for a restaurant without a headline that has mentions. */
   summary?: EvidenceSummary | null
+  /** Set only for a restaurant with a headline; absent in older snapshots. */
+  explanation?: Explanation | null
 }
 
 /** What the run did, stored with the snapshot. */
@@ -99,6 +114,9 @@ export interface RunSummary {
   restaurants_not_enough_evidence: number
   /** Absent in older snapshots. */
   restaurants_with_summary?: number
+  /** Absent in older snapshots. */
+  restaurants_with_explanation?: number
+  explanations_omitted?: number
   restaurants_unscored: string[]
   mentions_kept: number
   mentions_scored: number

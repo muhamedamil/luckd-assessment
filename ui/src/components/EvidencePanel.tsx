@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 
 import {
   type EvidenceSummary,
+  type Explanation,
   type Mention,
   READINGS,
   type Reading,
@@ -177,6 +178,7 @@ function ScoresSection({
       </div>
       {note && <p className="-mt-3 text-right text-xs text-muted">From the {note}</p>}
       {scores.summary && <SummarySection summary={scores.summary} onCite={onCite} />}
+      {scores.explanation && <ExplanationSection explanation={scores.explanation} onCite={onCite} />}
       {READINGS.map((aspect) => {
         const result = aspect === 'overall' ? scores.overall : scores.aspects[aspect]
         if (!result) return null
@@ -244,6 +246,43 @@ function SummarySection({
       </p>
       <p className="mt-1 text-[10px] text-muted">
         Written by {summary.model} with prompt {summary.prompt_version}, only from these mentions.
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Why the restaurant scored as it did. Each citation jumps to the mention it
+ * cites; an explanation that failed its checks is replaced by a plain note.
+ */
+function ExplanationSection({
+  explanation,
+  onCite,
+}: {
+  explanation: Explanation
+  onCite: (mentionId: string) => void
+}) {
+  if (explanation.sentences.length === 0) {
+    return (
+      <p className="rounded-xl bg-paper p-3 text-xs text-muted">
+        No explanation: the AI's answer did not cite its mentions correctly twice, so it was left
+        out. The scores and mentions below are unaffected.
+      </p>
+    )
+  }
+  return (
+    <div className="rounded-xl bg-paper p-3">
+      <h4 className="text-xs text-muted">Why this score</h4>
+      <p className="mt-1 text-sm text-ink">
+        {explanation.sentences.map((sentence, index) => (
+          <span key={index}>
+            <CitedText cited={sentence} onCite={onCite} />{' '}
+          </span>
+        ))}
+      </p>
+      <p className="mt-1 text-[10px] text-muted">
+        Written by {explanation.model} with prompt {explanation.prompt_version}, only from the
+        scores and the cited mentions.
       </p>
     </div>
   )
@@ -408,7 +447,7 @@ function MentionCard({ mention, aspect }: { mention: Mention; aspect?: Reading }
       // Only the "All" view carries the anchor, so it stays unique.
       id={aspect ? undefined : `mention-${mention.id}`}
       tabIndex={aspect ? undefined : -1}
-      className={`rounded-xl border p-3 text-sm ${excluded ? 'border-dashed border-line bg-paper' : 'border-line'}`}
+      className={`rounded-xl border p-3 text-sm transition-colors focus:outline-2 focus:outline-accent focus:bg-accent/5 ${excluded ? 'border-dashed border-line bg-paper' : 'border-line'}`}
     >
       {mention.exclusion_reason !== null && (
         <p className="mb-2 text-xs font-medium text-ink">
