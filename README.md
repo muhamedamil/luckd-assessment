@@ -19,9 +19,17 @@ cp .env.example .env
 
 In `.env`, set `DATABASE_URL` to your Supabase **session pooler** URL: in the Supabase dashboard, open **Connect**, choose **Session pooler**, and copy the URI (port 5432). Use the pooler, not the direct connection: the direct host is IPv6-only on the free plan and fails on IPv4 networks.
 
+For Reddit, create a "script" app at https://www.reddit.com/prefs/apps and put its id and secret in `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`. Set `REDDIT_USER_AGENT` to something that names you, as Reddit asks (for example `windows:bengaluru-restaurant-search:0.1 (by /u/yourname)`).
+
 ```bash
 uv sync
 cd ui && npm install
+```
+
+Check that the subreddits in `backend/config/settings.yaml` exist (remove any reported as missing):
+
+```bash
+uv run python -m backend.reddit.verify_subreddits
 ```
 
 ## Run
