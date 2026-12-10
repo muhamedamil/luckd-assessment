@@ -20,7 +20,7 @@
 
 **Pilot (2026-12-11):** `uv run python -m backend.instagram.pilot "Rameshwaram Cafe" "Third Wave Coffee"`, hashtags #rameshwaramcafe and #thirdwavecoffeebangalore, 15 posts each.
 
-- Run SUCCEEDED on actor build 0.0.776 in about 10 seconds; 30 posts, 15 per hashtag.
+- Run SUCCEEDED on actor build 0.0.776; 30 posts, 15 per hashtag.
 - Cost: $0.078 final for 30 posts, so **$0.0026 per post**, the listed free-plan price. The run reported $0.039 as it finished; that figure was still rising, so the pilot's printed per-post cost of $0.0013 was wrong. A full search (10 hashtags x 15 posts) costs about $0.39, under the $0.50 per-search cap; the $3.50 total allows about 8 searches.
 - Caption quality: no empty captions (36-1,301 characters). Roughly a quarter read as personal opinions ("Dining at Rameshwaram Cafe is a lively and flavorful experience..."); the rest are news stories about the restaurant, business-story reels, hashtag-only posts and announcements, which S7 should read as having no verdict. Many name the restaurant only as a hashtag or @handle, so S6 now counts "#thirdwavecoffee" as naming Third Wave Coffee.
 - 14 of 30 posts carry a tagged place (`locationName`), mostly the restaurant itself or "Bengaluru, India". One Rameshwaram post is a Jaipur franchise announcement with no tagged place; its text names Jaipur, so S6 marks it an uncertain match.
