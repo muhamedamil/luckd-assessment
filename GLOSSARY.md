@@ -86,4 +86,4 @@ Three to six cited sentences on why a restaurant with a headline scored as it di
 _Avoid_: Summary, rationale
 
 **Instagram coverage**:
-Whether a restaurant's Instagram evidence is full, partial or none.
+Whether a restaurant's Instagram evidence is full (its hashtag was scraped to the end), partial (the scrape stopped early after finding some of its posts) or none.
