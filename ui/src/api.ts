@@ -68,6 +68,8 @@ export interface SearchDetail {
   finished_at: string | null
   result_snapshot: ResultSnapshot | null
   run_summary: Record<string, unknown> | null
+  /** Rewordings of the question from the first stage; empty until it has run. */
+  variations: string[]
 }
 
 export interface ServiceUsage {

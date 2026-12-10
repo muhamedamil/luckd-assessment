@@ -99,6 +99,14 @@ function SearchBody({ search, onChanged }: { search: SearchDetail; onChanged: ()
   if (search.status !== 'completed') {
     return <ProgressCard search={search} onChanged={onChanged} />
   }
+  if (search.outcome === 'out_of_scope') {
+    return (
+      <section className="rounded-2xl border border-line bg-white p-6">
+        <h3 className="font-medium text-ink">Outside what this app covers</h3>
+        <p className="mt-2 text-ink">{search.status_note}</p>
+      </section>
+    )
+  }
   if (search.outcome !== 'results' || !search.result_snapshot) {
     return (
       <p className="rounded-2xl border border-line bg-white p-6 text-ink">

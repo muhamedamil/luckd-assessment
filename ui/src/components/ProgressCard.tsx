@@ -82,6 +82,8 @@ export function ProgressCard({ search, onChanged }: ProgressCardProps) {
         })}
       </ol>
 
+      <VariationsList variations={search.variations} />
+
       <CountsList counts={search.counts} />
 
       {active && <p className="mt-5 text-xs text-muted">{FREE_TIER_NOTICE}</p>}
@@ -147,6 +149,23 @@ function SearchActions({ search, onChanged }: ProgressCardProps) {
 function queueMessage(ahead: number): string {
   if (ahead === 0) return 'Your search is next in line.'
   return ahead === 1 ? '1 search ahead of yours.' : `${ahead} searches ahead of yours.`
+}
+
+/** The rewordings searched alongside the question itself. */
+function VariationsList({ variations }: { variations: string[] }) {
+  if (variations.length === 0) return null
+  return (
+    <div className="mt-5 text-sm">
+      <p className="text-muted">Also searching for:</p>
+      <ul className="mt-1 flex flex-wrap gap-2">
+        {variations.map((variation) => (
+          <li key={variation} className="rounded-full border border-line bg-paper px-3 py-1 text-ink">
+            {variation}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 function CountsList({ counts }: { counts: Record<string, number> }) {
