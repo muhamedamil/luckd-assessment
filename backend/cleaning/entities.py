@@ -4,7 +4,9 @@ S5 matched each text only against the restaurant it was collected for.
 Here a text is matched against the whole frozen list at once, so a name
 inside another restaurant's longer name ("Subko" in "Ajji House by
 Subko") counts only for the longer one, and a text naming several
-restaurants is seen to name each of them.
+restaurants is seen to name each of them. A name of several words also
+counts when written as one hashtag or handle ("#thirdwavecoffee",
+"@therameshwaramcafe"), as Instagram captions do.
 """
 
 import re
@@ -17,6 +19,10 @@ from backend.collection.queries import COMMON_WORDS
 from backend.discovery.mentions import MIN_LETTERS_TO_MATCH_ANYWHERE
 
 _SURFACE_WORD = re.compile(r"[\w'’]+")
+# A name joined into one word is looked for inside longer words (handles
+# like "thirdwavecoffeeindia") only when it is at least this long, so a
+# short name cannot match by accident inside an unrelated word.
+MIN_JOINED_NAME_LETTERS = 8
 
 
 @dataclass(frozen=True)
@@ -48,12 +54,15 @@ class _Pattern:
     words: tuple[str, ...]
     # The spelling's single word is all capitals ("IDC").
     acronym: bool
+    # A name of several words written as one ("thirdwavecoffee").
+    joined: bool = False
 
 
 def match_restaurants(
     text: str, restaurants: Iterable[RestaurantNames]
 ) -> dict[UUID, NameMatch]:
     """Return each restaurant `text` names, the longest match winning."""
+    restaurants = list(restaurants)
     words, starts = words_with_offsets(text)
     by_first_word: dict[str, list[_Pattern]] = {}
     for pattern in _patterns(restaurants):
@@ -65,6 +74,7 @@ def match_restaurants(
             end = start + len(pattern.words)
             if tuple(words[start:end]) == pattern.words:
                 found.append((pattern, start, end))
+    found.extend(_joined_matches(words, restaurants))
 
     matches: dict[UUID, NameMatch] = {}
     for pattern, start, end in found:
@@ -79,6 +89,34 @@ def match_restaurants(
             confident or (previous is not None and previous.confident),
         )
     return matches
+
+
+def _joined_matches(
+    words: list[str], restaurants: Iterable[RestaurantNames]
+) -> list[tuple[_Pattern, int, int]]:
+    """Find names of several words written as one word, as in a hashtag.
+
+    Each counts as a one-word match of a several-word name, so it is
+    certain and never inside another restaurant's longer match.
+    """
+    found: list[tuple[_Pattern, int, int]] = []
+    for restaurant in restaurants:
+        joined_names = {
+            "".join(run)
+            for run in name_word_runs(restaurant.name, restaurant.aliases)
+            if len(run) > 1
+        }
+        joined_names = {
+            name for name in joined_names if len(name) >= MIN_JOINED_NAME_LETTERS
+        }
+        for start, word in enumerate(words):
+            joined = next((name for name in joined_names if name in word), None)
+            if joined is not None:
+                pattern = _Pattern(
+                    restaurant.restaurant_id, (joined,), acronym=False, joined=True
+                )
+                found.append((pattern, start, start + 1))
+    return found
 
 
 def _patterns(restaurants: Iterable[RestaurantNames]) -> Iterable[_Pattern]:
@@ -118,7 +156,7 @@ def _is_certain(pattern: _Pattern, text: str, offset: int) -> bool:
     certain. A short or everyday word is certain only when written as a
     name: in capitals for an acronym, capitalized otherwise.
     """
-    if len(pattern.words) > 1:
+    if pattern.joined or len(pattern.words) > 1:
         return True
     word = pattern.words[0]
     if len(word) >= MIN_LETTERS_TO_MATCH_ANYWHERE and word not in COMMON_WORDS:
