@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from backend.collection.mentions import CollectedMention
@@ -81,8 +82,8 @@ class MentionRepository:
             cur.executemany(
                 "insert into mentions (id, restaurant_id, platform, source_type,"
                 " source_id, url, raw_text, relevant_sentence, parent_context,"
-                " upvotes, posted_at, author_hash, collected_at)"
-                " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+                " upvotes, posted_at, author_hash, flags, collected_at)"
+                " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
                 " on conflict (id) do nothing",
                 [
                     (
@@ -98,6 +99,7 @@ class MentionRepository:
                         mention.upvotes,
                         mention.posted_at,
                         mention.author_hash,
+                        Jsonb(mention.flags),
                         collected_at,
                     )
                     for mention in mentions

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
+from backend.cleaning.rules import author_flags
 from backend.discovery.names import (
     has_dish_tail,
     is_generic_name,
@@ -64,6 +65,9 @@ class CollectedMention:
     upvotes: int
     posted_at: datetime
     author_hash: str | None
+    # What the raw handle said about the author (`bot_author`,
+    # `owner_author`); S6 reads these, since only the hash is stored.
+    flags: dict[str, bool]
 
 
 def source_texts(thread: Thread, settings: CollectionSettings) -> list[SourceText]:
@@ -189,7 +193,9 @@ def collect_mentions(
             offset = find_name(source.text, runs)
             if offset is None:
                 continue
-            mention = _mention(source, restaurant_id, offset, salt, settings)
+            mention = _mention(
+                source, restaurant_id, offset, salt, settings, name, aliases
+            )
             mentions.setdefault(mention.id, mention)
     return list(mentions.values())
 
@@ -200,6 +206,8 @@ def _mention(
     offset: int,
     salt: str,
     settings: CollectionSettings,
+    name: str,
+    aliases: tuple[str, ...],
 ) -> CollectedMention:
     return CollectedMention(
         id=mention_id("reddit", source.source_id, restaurant_id, offset),
@@ -216,6 +224,7 @@ def _mention(
         upvotes=source.upvotes,
         posted_at=datetime.fromtimestamp(source.created_utc, UTC),
         author_hash=hash_author(source.author, salt),
+        flags=author_flags(source.author, name, aliases),
     )
 
 
