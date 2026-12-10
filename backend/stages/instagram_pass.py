@@ -1,7 +1,8 @@
 """Stage S5 (Instagram part): one capped hashtag scrape per search.
 
-It covers the highest-ranked frozen restaurants this search collects
-(reused ones keep what they have). Any failure, a missing token or a
+It covers the highest-ranked frozen restaurants that need it: those
+this search collects, and reused ones with no Instagram coverage yet
+(see `needs_instagram`). Any failure, a missing token or a
 spent Apify cap skips Instagram with a plain note: the search goes on
 with Reddit alone and the coverage says so.
 """
@@ -62,6 +63,20 @@ class InstagramOutcome:
         }
 
 
+def needs_instagram(target: CollectionTarget, search_id: UUID, reused: bool) -> bool:
+    """Return whether this search scrapes the restaurant's hashtag.
+
+    A restaurant it collects from Reddit, or a reused one that has no
+    Instagram coverage yet. One this search already covered (before a
+    restart) stays in, so the scrape request is the same and is cached.
+    """
+    return (
+        not reused
+        or target.instagram_coverage == NONE
+        or target.instagram_collected_by_search == search_id
+    )
+
+
 def coverage_levels(
     covered: list[UUID], with_posts: set[UUID], run_status: str | None
 ) -> dict[UUID, str]:
@@ -92,18 +107,19 @@ def run_instagram_pass(
 ) -> InstagramOutcome:
     """Scrape the hashtags of the first restaurants in `to_collect`.
 
-    Every restaurant in `to_collect` gets a coverage level; those past
-    the first `restaurants_per_search` get `none`.
+    `to_collect` is the restaurants that need Instagram, in frozen-list
+    order. Each gets a coverage level; those past the first
+    `restaurants_per_search` get `none`.
     """
     search_id = context.search.id
     hashtags = _hashtags(to_collect[: settings.restaurants_per_search], settings)
     coverage = {target.restaurant_id: NONE for target in to_collect}
     if not hashtags:
-        mentions.save_instagram({}, coverage, context.clock.now())
+        mentions.save_instagram(search_id, {}, coverage, context.clock.now())
         return InstagramOutcome(0, 0, None, None, None, None)
     if not settings.apify_token:
         logger.info("search=%s stage=collect instagram skipped: no token", search_id)
-        mentions.save_instagram({}, coverage, context.clock.now())
+        mentions.save_instagram(search_id, {}, coverage, context.clock.now())
         return InstagramOutcome(0, 0, None, None, None, NO_TOKEN_NOTE)
 
     estimate = settings.run_start_usd + (
@@ -158,7 +174,7 @@ def run_instagram_pass(
         if found_mentions
     }
     coverage.update(coverage_levels(list(hashtags), with_posts, status))
-    mentions.save_instagram(found, coverage, context.clock.now())
+    mentions.save_instagram(search_id, found, coverage, context.clock.now())
     mention_count = sum(len(found_mentions) for found_mentions in found.values())
     logger.info(
         "search=%s stage=collect instagram status=%s hashtags=%d mentions=%d",
@@ -197,5 +213,5 @@ def _skipped(
     context: StageContext,
     note: str,
 ) -> InstagramOutcome:
-    mentions.save_instagram({}, coverage, context.clock.now())
+    mentions.save_instagram(context.search.id, {}, coverage, context.clock.now())
     return InstagramOutcome(0, 0, None, None, None, note)

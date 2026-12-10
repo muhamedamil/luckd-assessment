@@ -19,7 +19,7 @@ class FakeApifyClient:
     """Answers each scrape from `items` (posts with any `inputUrl`).
 
     Posts are re-addressed to the requested hashtags in turn, so any
-    restaurant list gets posts. `fail` makes every scrape raise.
+    restaurant list gets posts. While `fail` is set every scrape raises.
     `requests` records what was asked.
     """
 
@@ -31,13 +31,13 @@ class FakeApifyClient:
     ) -> None:
         self._items = items if items is not None else []
         self._status = status
-        self._fail = fail
+        self.fail = fail
         self.requests: list[ScrapeRequest] = []
 
     def scrape(self, request: ScrapeRequest) -> dict[str, Any]:
         """Return the recorded posts, spread over the requested hashtags."""
         self.requests.append(request)
-        if self._fail:
+        if self.fail:
             raise ApifyError("Apify answered HTTP 503")
         items = [
             {

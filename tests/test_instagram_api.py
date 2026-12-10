@@ -101,3 +101,35 @@ def test_a_spent_apify_cap_skips_instagram_and_the_search_still_finishes(
         assert apify.requests == []
         assert set(_coverage(search).values()) == {"none"}
         assert "cap" in search["counts"]["instagram"]["note"]
+
+
+def test_a_reused_restaurant_without_instagram_gets_it_on_the_next_search(
+    start_app: StartApp, empty_database: str
+) -> None:
+    apify = FakeApifyClient(items=pilot_items(), fail=True)
+    with start_app(settings=_settings(empty_database), apify=apify) as app:
+        first = _run_search(app.client, app.worker)
+        apify.fail = False
+        again = app.client.post(f"/api/searches/{first['id']}/run-again").json()
+        app.worker.run_until_idle()
+        second = app.client.get(f"/api/searches/{again['search_id']}").json()
+        second_platforms = _platforms(app.client, second)
+        third_id = app.client.post(f"/api/searches/{second['id']}/run-again").json()[
+            "search_id"
+        ]
+        app.worker.run_until_idle()
+        third = app.client.get(f"/api/searches/{third_id}").json()
+        first_after = app.client.get(f"/api/searches/{first['id']}").json()
+
+    frozen = [r["name"] for r in second["frozen_list"]]
+    assert second["counts"]["restaurants_reused"] == 18
+    # Reddit is reused, but the top 10 had no Instagram, so they get it now.
+    assert len(apify.requests[1].hashtags) == 10
+    assert "instagram" in second_platforms
+    for name, coverage in _coverage(second).items():
+        assert coverage == ("full" if name in frozen[:10] else "none")
+    # The next search covers only the 8 still without Instagram.
+    assert len(apify.requests[2].hashtags) == 8
+    assert set(_coverage(third).values()) == {"full"}
+    # A finished search keeps its own snapshot.
+    assert set(_coverage(first_after).values()) == {"none"}

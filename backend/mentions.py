@@ -31,6 +31,10 @@ class CollectionTarget:
     aliases: tuple[str, ...]
     last_collected_at: datetime | None
     last_collected_by_search: UUID | None
+    # `full`, `partial` or `none`, and the search that set it (None
+    # before any search has).
+    instagram_coverage: str
+    instagram_collected_by_search: UUID | None
 
 
 @dataclass(frozen=True)
@@ -76,13 +80,16 @@ class MentionRepository:
         with self._pool.connection() as conn:
             rows = conn.execute(
                 "select r.id, r.name, r.aliases, r.last_collected_at,"
-                " r.last_collected_by_search from search_frozen f"
+                " r.last_collected_by_search, r.instagram_coverage,"
+                " r.instagram_collected_by_search from search_frozen f"
                 " join restaurants r on r.id = f.restaurant_id"
                 " where f.search_id = %s order by f.rank",
                 (search_id,),
             ).fetchall()
         return [
-            CollectionTarget(row[0], row[1], tuple(row[2]), row[3], row[4])
+            CollectionTarget(
+                row[0], row[1], tuple(row[2]), row[3], row[4], row[5], row[6]
+            )
             for row in rows
         ]
 
@@ -137,12 +144,14 @@ class MentionRepository:
 
     def save_instagram(
         self,
+        search_id: UUID,
         mentions: dict[UUID, list[CollectedMention]],
         coverage: dict[UUID, str],
         collected_at: datetime,
     ) -> None:
         """Store caption mentions and each restaurant's coverage, atomically.
 
+        Each restaurant in `coverage` is marked as covered by `search_id`.
         A mention already stored (same id) is kept as it was.
         """
         with (
@@ -180,8 +189,12 @@ class MentionRepository:
                     rows,
                 )
             cur.executemany(
-                "update restaurants set instagram_coverage = %s where id = %s",
-                [(level, restaurant_id) for restaurant_id, level in coverage.items()],
+                "update restaurants set instagram_coverage = %s,"
+                " instagram_collected_by_search = %s where id = %s",
+                [
+                    (level, search_id, restaurant_id)
+                    for restaurant_id, level in coverage.items()
+                ],
             )
 
     def restaurants_with_uncleaned_mentions(

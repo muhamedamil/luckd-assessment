@@ -15,7 +15,7 @@ from backend.reddit.listings import Thread, ThreadSummary
 from backend.reddit.reader import RedditReader
 from backend.settings import CollectionSettings, InstagramSettings, RedditSettings
 from backend.stages.broad_pass import select_threads
-from backend.stages.instagram_pass import run_instagram_pass
+from backend.stages.instagram_pass import needs_instagram, run_instagram_pass
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,11 @@ def collect_stage(
             settings,
             author_hash_salt,
             mentions,
-            to_collect,
+            [
+                target
+                for target in targets
+                if needs_instagram(target, search.id, target in reused)
+            ],
         )
         return StageResult(
             counts={
