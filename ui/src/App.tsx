@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { isActive } from './api'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { NewSearch } from './components/NewSearch'
 import { SearchView } from './components/SearchView'
 import { Sidebar } from './components/Sidebar'
@@ -22,28 +23,30 @@ export default function App() {
         onSelect={select}
       />
       <main className="flex-1 overflow-y-auto">
-        {selectedId ? (
-          <SearchView
-            key={selectedId}
-            searchId={selectedId}
-            reused={selectedId === reusedId}
-            onStatusChange={refresh}
-            onOpenSearch={(searchId) => {
-              refresh()
-              select(searchId)
-            }}
-          />
-        ) : (
-          <NewSearch
-            activeSearches={searches.filter((search) => isActive(search.status))}
-            onOpenSearch={select}
-            onCreated={(searchId, reused) => {
-              setReusedId(reused ? searchId : null)
-              refresh()
-              select(searchId)
-            }}
-          />
-        )}
+        <ErrorBoundary key={selectedId ?? 'new-search'}>
+          {selectedId ? (
+            <SearchView
+              key={selectedId}
+              searchId={selectedId}
+              reused={selectedId === reusedId}
+              onStatusChange={refresh}
+              onOpenSearch={(searchId) => {
+                refresh()
+                select(searchId)
+              }}
+            />
+          ) : (
+            <NewSearch
+              activeSearches={searches.filter((search) => isActive(search.status))}
+              onOpenSearch={select}
+              onCreated={(searchId, reused) => {
+                setReusedId(reused ? searchId : null)
+                refresh()
+                select(searchId)
+              }}
+            />
+          )}
+        </ErrorBoundary>
       </main>
     </div>
   )

@@ -129,12 +129,16 @@ export function createSearch(query: string): Promise<{ search_id: string; reused
   })
 }
 
-export function cancelSearch(searchId: string): Promise<SearchDetail> {
-  return requestJson(`/api/searches/${encodeURIComponent(searchId)}/cancel`, { method: 'POST' })
+export async function cancelSearch(searchId: string): Promise<SearchDetail> {
+  return withListDefaults(
+    await requestJson(`/api/searches/${encodeURIComponent(searchId)}/cancel`, { method: 'POST' }),
+  )
 }
 
-export function retrySearch(searchId: string): Promise<SearchDetail> {
-  return requestJson(`/api/searches/${encodeURIComponent(searchId)}/retry`, { method: 'POST' })
+export async function retrySearch(searchId: string): Promise<SearchDetail> {
+  return withListDefaults(
+    await requestJson(`/api/searches/${encodeURIComponent(searchId)}/retry`, { method: 'POST' }),
+  )
 }
 
 export function runSearchAgain(searchId: string): Promise<{ search_id: string; reused: boolean }> {
@@ -152,8 +156,21 @@ export function listSearches(): Promise<SearchSummary[]> {
   return requestJson('/api/searches')
 }
 
-export function getSearch(searchId: string): Promise<SearchDetail> {
-  return requestJson(`/api/searches/${encodeURIComponent(searchId)}`)
+export async function getSearch(searchId: string): Promise<SearchDetail> {
+  return withListDefaults(await requestJson(`/api/searches/${encodeURIComponent(searchId)}`))
+}
+
+/**
+ * Fill list fields a backend from before they existed leaves out, so a UI
+ * that is newer than the running backend still renders.
+ */
+function withListDefaults(search: SearchDetail): SearchDetail {
+  return {
+    ...search,
+    stages: search.stages ?? [],
+    variations: search.variations ?? [],
+    threads_per_query: search.threads_per_query ?? [],
+  }
 }
 
 export function getStatus(): Promise<ServiceStatus> {
