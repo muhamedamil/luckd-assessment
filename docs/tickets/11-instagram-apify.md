@@ -4,16 +4,35 @@
 
 **Blocked by:** 08
 
-**Status:** needs-info (HITL: needs the Apify token and a human review of the pilot output and cost)
+**Status:** ready-for-human (built and tested; needs the owner's review of the pilot below and a check on a live search)
 
-- [ ] Pilot on 2 hashtags; real cost per result and caption quality recorded in the ticket comments before the full integration
-- [ ] One hashtag per restaurant: name with spaces removed, plus "bangalore" for one-word or common-word names; 15 posts per hashtag; captions only
-- [ ] Apify client goes through budget and cache; 5-minute timeout; $0.50 per search and $3.50 total caps; actor id and version recorded
-- [ ] Captions normalized to mentions (likes, timestamp, hashed owner, location, sponsored flag); posts located outside Bengaluru excluded as `not_bengaluru`
-- [ ] Coverage set to full, partial or none per restaurant; chip shown in results; platform filter in the panel
-- [ ] Seam 1 test: Instagram failure finishes the search with coverage `none`
-- [ ] Seam 2 unit test: out-of-city Instagram post excluded
+- [x] Pilot on 2 hashtags; real cost per result and caption quality recorded in the ticket comments before the full integration
+- [x] One hashtag per restaurant: name with spaces removed, plus "bangalore" for one-word or common-word names; 15 posts per hashtag; captions only
+- [x] Apify client goes through budget and cache; 5-minute timeout; $0.50 per search and $3.50 total caps; actor id and version recorded
+- [x] Captions normalized to mentions (likes, timestamp, hashed owner, location, sponsored flag); posts located outside Bengaluru excluded as `not_bengaluru`
+- [x] Coverage set to full, partial or none per restaurant; chip shown in results; platform filter in the panel
+- [x] Seam 1 test: Instagram failure finishes the search with coverage `none`
+- [x] Seam 2 unit test: out-of-city Instagram post excluded
 
 ## Comments
 
 **From ticket 08 (2026-12-11):** S6 already has the Instagram rules, but they read fields only this ticket can supply. Store them in each Instagram mention's `flags`: `location` (the post's tagged place, as text) for the `not_bengaluru` exclusion, and `sponsored: true` when the scraper marks a paid partnership, for the promo flag. Without them both rules silently never fire. Also run the post owner's raw username through `author_flags` (`backend/cleaning/rules.py`) before hashing it, so a restaurant's own account and bots are caught the same way as on Reddit.
+
+**Pilot (2026-12-11):** `uv run python -m backend.instagram.pilot "Rameshwaram Cafe" "Third Wave Coffee"`, hashtags #rameshwaramcafe and #thirdwavecoffeebangalore, 15 posts each.
+
+- Run SUCCEEDED on actor build 0.0.776 in about 10 seconds; 30 posts, 15 per hashtag.
+- Cost: $0.078 final for 30 posts, so **$0.0026 per post**, the listed free-plan price. The run reported $0.039 as it finished; that figure was still rising, so the pilot's printed per-post cost of $0.0013 was wrong. A full search (10 hashtags x 15 posts) costs about $0.39, under the $0.50 per-search cap; the $3.50 total allows about 8 searches.
+- Caption quality: no empty captions (36-1,301 characters). Roughly a quarter read as personal opinions ("Dining at Rameshwaram Cafe is a lively and flavorful experience..."); the rest are news stories about the restaurant, business-story reels, hashtag-only posts and announcements, which S7 should read as having no verdict. Many name the restaurant only as a hashtag or @handle, so S6 now counts "#thirdwavecoffee" as naming Third Wave Coffee.
+- 14 of 30 posts carry a tagged place (`locationName`), mostly the restaurant itself or "Bengaluru, India". One Rameshwaram post is a Jaipur franchise announcement with no tagged place; its text names Jaipur, so S6 marks it an uncertain match.
+- The sponsored field is `paidPartnership` (false on all 30). `likesCount` is -1 when hidden (5 of 30), stored as 0 upvotes. 29 distinct owners in 30 posts.
+- The scrubbed posts are the fixture `tests/fixtures/instagram/pilot.json` (only the fields the app reads, owners as pseudonyms, captions cut to 500 characters).
+
+**Incident (2026-12-11):** while S5 was being wired, one test run built the real Apify client with the token from `.env` and paid for 5 full scrapes ($0.387 each, $1.94). Together with the pilot, $2.02 of the $5 monthly free credit is spent. The app's own Apify ledger (Supabase) only knows the pilot, so it undercounts by $1.94. Fixed in `tests/conftest.py`: tests force `APIFY_TOKEN` empty and the harness uses `FakeApifyClient` by default.
+
+**Implementation notes (2026-12-11):**
+
+- `backend/instagram/`: `client.py` (start the run with `maxTotalChargeUsd` and `maxItems`, long-poll up to the 5-minute timeout then abort, read the dataset with only the fields used), `hashtags.py`, `posts.py` (pydantic check per post, caption to mention), `pilot.py`. The pass itself is `backend/stages/instagram_pass.py`, called at the end of S5 after Reddit.
+- The run is charged its most it can cost before it starts (posts asked for x `price_per_result_usd`, set from the actor's page) and Apify gets that as its spending limit, so the ledger never undercounts a run. Actor id, build, status, real cost and any skip note go in the search's counts under `instagram`; the UI shows them under the run summary.
+- Every post found by a restaurant's hashtag becomes a mention of it, so a caption that does not name it stays visible as an excluded `uncertain_match` rather than vanishing.
+- Coverage lives on `restaurants.instagram_coverage` (migration 011): `full` for every hashtag of a finished run, `partial` for a restaurant with posts when the run stopped early, `none` past the top 10 or when Instagram failed, had no token or hit a cap. Reused restaurants keep theirs. The spec and glossary now say so.
+- UI: coverage chip in the results table, platform filter in the evidence panel (a citation click resets it so the cited mention is on the page).
