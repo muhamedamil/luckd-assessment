@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { runSearchAgain, type SearchDetail } from '../api'
+import { runSearchAgain, type RunSummary, type SearchDetail } from '../api'
 import { useSearch } from '../hooks'
 import { EvidencePanel } from './EvidencePanel'
 import { HowChosen } from './HowChosen'
@@ -128,7 +128,22 @@ interface SearchBodyProps {
 
 function SearchBody({ search, onChanged, onOpenRestaurant }: SearchBodyProps) {
   if (search.status !== 'completed') {
-    return <ProgressCard search={search} onChanged={onChanged} />
+    const partial = search.partial_results
+    return (
+      <>
+        <ProgressCard search={search} onChanged={onChanged} />
+        {partial && partial.restaurants.length > 0 && (
+          <section aria-label="Partial results" className="space-y-3">
+            <p className="text-sm text-muted">
+              Partial results: {partial.restaurants.length} of {search.frozen_list.length}{' '}
+              restaurants scored so far, ranked against the others scored.
+              {partial.unscored.length > 0 && ` Not scored yet: ${partial.unscored.join(', ')}.`}
+            </p>
+            <ResultsTable restaurants={partial.restaurants} onOpenRestaurant={onOpenRestaurant} />
+          </section>
+        )}
+      </>
+    )
   }
   if (search.outcome === 'out_of_scope') {
     return (
@@ -189,7 +204,24 @@ function SearchBody({ search, onChanged, onOpenRestaurant }: SearchBodyProps) {
         restaurants={search.result_snapshot.restaurants}
         onOpenRestaurant={onOpenRestaurant}
       />
+      {search.run_summary && <RunSummaryLine summary={search.run_summary} />}
       <HowChosen search={search} restaurants={frozen} onOpenRestaurant={onOpenRestaurant} />
     </>
+  )
+}
+
+function RunSummaryLine({ summary }: { summary: RunSummary }) {
+  const notEnough = summary.restaurants_not_enough_evidence
+  const summarized = summary.restaurants_with_summary ?? 0
+  const failed = summary.mentions_failed
+  return (
+    <p className="text-sm text-muted">
+      {summary.restaurants_with_score} of {summary.restaurants_ranked} restaurants scored from{' '}
+      {summary.mentions_scored} mentions
+      {notEnough > 0 && `; ${notEnough} without enough evidence`}
+      {summarized > 0 && ` (${summarized} summarized instead)`}
+      {failed > 0 && `; ${failed} ${failed === 1 ? 'mention' : 'mentions'} the AI could not read`}
+      . Read by {summary.model} with prompt {summary.prompt_version}.
+    </p>
   )
 }

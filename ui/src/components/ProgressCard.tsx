@@ -16,6 +16,8 @@ const COUNT_LABELS: Record<string, string> = {
   mentions_kept: 'mentions kept after cleaning',
   mentions_excluded: 'mentions excluded (promos, duplicates, …)',
   mentions_scored: 'mentions scored',
+  mentions_failed: 'mentions the AI could not read',
+  restaurants_scored: 'restaurants scored',
 }
 
 const FREE_TIER_NOTICE =
