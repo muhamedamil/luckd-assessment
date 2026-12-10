@@ -50,6 +50,9 @@ class Settings:
     paused_check_seconds: float
     stub_stage_seconds: float
     ai_model: str
+    # None when unset: the app still starts (demo data needs no keys) and
+    # a search that needs the AI fails with a note saying what to set.
+    gemini_api_key: str | None
     max_concurrent_requests: int
     services: dict[str, ServiceLimits]
 
@@ -81,6 +84,7 @@ def load_settings(database_url: str | None = None) -> Settings:
         paused_check_seconds=float(config["worker"]["paused_check_seconds"]),
         stub_stage_seconds=float(config["worker"].get("stub_stage_seconds", 0)),
         ai_model=str(config["ai"]["model"]),
+        gemini_api_key=os.environ.get("GEMINI_API_KEY") or None,
         max_concurrent_requests=int(external_calls["max_concurrent_requests"]),
         services={
             name: _parse_service_limits(name, raw)

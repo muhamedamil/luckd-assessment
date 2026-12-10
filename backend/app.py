@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response, status
 
+from backend.ai.prompts import latest_prompt_versions
 from backend.api_models import (
     CreateSearchRequest,
     CreateSearchResponse,
@@ -25,7 +26,7 @@ from backend.pipeline import Stage, stage_descriptions
 from backend.searches import ACTIVE_STATUSES, Search, SearchRepository
 from backend.settings import Settings, load_settings
 from backend.stages import default_stages
-from backend.status import latest_prompt_versions, summarize_usage
+from backend.status import summarize_usage
 from backend.worker import Worker
 
 logger = logging.getLogger(__name__)

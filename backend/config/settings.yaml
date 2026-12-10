@@ -37,6 +37,7 @@ external_calls:
       requests_per_minute: 8
       # Well under the forum-reported 500 per day of the free tier.
       daily_cap: 400
+      timeout_seconds: 60
       day_resets_in: America/Los_Angeles
       backoff_seconds_on_429: [30, 60, 120]
     reddit:

@@ -1,16 +1,10 @@
 """What the status area shows: usage against caps, model, prompt versions."""
 
-import re
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 
 from backend.core.budget import Usage, next_reset
 from backend.settings import ServiceLimits
-
-PROMPTS_DIR = Path(__file__).parent / "prompts"
-
-_PROMPT_FILE = re.compile(r"^(?P<name>.+)\.v(?P<version>\d+)\.md$")
 
 
 @dataclass(frozen=True)
@@ -61,15 +55,3 @@ def summarize_usage(limits: ServiceLimits, usage: Usage, now: datetime) -> Servi
         period="today",
         resets_at=next_reset(now, limits.day_resets_in),
     )
-
-
-def latest_prompt_versions(prompts_dir: Path = PROMPTS_DIR) -> dict[str, str]:
-    """Return each prompt's newest version, e.g. {"check_and_expand": "v2"}."""
-    latest: dict[str, int] = {}
-    if prompts_dir.is_dir():
-        for path in prompts_dir.glob("*.md"):
-            match = _PROMPT_FILE.match(path.name)
-            if match:
-                name, version = match["name"], int(match["version"])
-                latest[name] = max(version, latest.get(name, 0))
-    return {name: f"v{version}" for name, version in sorted(latest.items())}

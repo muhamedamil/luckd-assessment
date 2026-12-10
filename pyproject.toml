@@ -5,6 +5,7 @@ description = "Bengaluru restaurant search: evidence-backed scores from Reddit a
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.166.0",
+    "httpx2>=2.18.1",
     "psycopg-pool>=3.3.4",
     "psycopg[binary]>=3.3.10",
     "pydantic>=2.14.4",
@@ -32,7 +33,6 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
