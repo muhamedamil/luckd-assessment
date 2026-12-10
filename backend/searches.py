@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -12,9 +12,14 @@ from psycopg_pool import ConnectionPool
 
 ACTIVE_STATUSES = ("queued", "running", "paused")
 
+# A completed search this recent is reopened instead of running again.
+REUSE_WINDOW = timedelta(days=7)
+
+CANCELLED_NOTE = "You cancelled this search. Anything it collected before that is kept."
+
 _SEARCH_COLUMNS = (
     "id, query, normalized_query, status, outcome, stages_completed, counts,"
-    " status_note, resume_at, created_at, started_at, finished_at,"
+    " status_note, resume_at, created_at, queue_seq, started_at, finished_at,"
     " result_snapshot, run_summary"
 )
 
@@ -33,6 +38,8 @@ class Search:
     status_note: str | None
     resume_at: datetime | None
     created_at: datetime
+    # Place in the FIFO queue; Retry assigns a new, later one.
+    queue_seq: int
     started_at: datetime | None
     finished_at: datetime | None
     result_snapshot: dict[str, Any] | None
@@ -67,6 +74,37 @@ class SearchRepository:
             f"select {_SEARCH_COLUMNS} from searches where id = %s", (search_id,)
         )
 
+    def find_reusable(self, query: str, now: datetime) -> Search | None:
+        """Return the newest completed search of the same question, if recent.
+
+        Questions match after normalization; only searches that finished
+        within `REUSE_WINDOW` of `now` count.
+        """
+        return self._fetch_one(
+            f"select {_SEARCH_COLUMNS} from searches"
+            " where normalized_query = %s and status = 'completed'"
+            " and finished_at >= %s"
+            " order by finished_at desc limit 1",
+            (normalize_query(query), now - REUSE_WINDOW),
+        )
+
+    def queue_position(self, search: Search) -> int | None:
+        """Return how many searches are ahead of a queued one, else None.
+
+        The running or paused search counts as ahead, as does every search
+        that joined the queue earlier.
+        """
+        if search.status != "queued":
+            return None
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "select count(*) from searches"
+                " where status in ('running', 'paused')"
+                " or (status = 'queued' and queue_seq < %s)",
+                (search.queue_seq,),
+            ).fetchone()
+        return int(row[0]) if row is not None else 0
+
     def list_recent(self, limit: int = 200) -> list[Search]:
         """Return searches newest first, for the sidebar."""
         with self._pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
@@ -86,7 +124,7 @@ class SearchRepository:
         return self._fetch_one(
             f"select {_SEARCH_COLUMNS} from searches"
             " where status in ('running', 'queued')"
-            " order by (status = 'running') desc, created_at asc limit 1",
+            " order by (status = 'running') desc, queue_seq asc limit 1",
             (),
         )
 
@@ -95,7 +133,7 @@ class SearchRepository:
         self._execute(
             "update searches set status = 'running',"
             " started_at = coalesce(started_at, %s), status_note = null"
-            " where id = %s",
+            " where id = %s and status = 'queued'",
             (started_at, search_id),
         )
 
@@ -115,11 +153,14 @@ class SearchRepository:
             (Jsonb(counts), search_id),
         )
 
-    def mark_paused(self, search_id: UUID, note: str, resume_at: datetime) -> None:
-        """Pause a running search until `resume_at`, keeping its progress."""
-        self._execute(
+    def mark_paused(self, search_id: UUID, note: str, resume_at: datetime) -> bool:
+        """Pause a running search until `resume_at`, keeping its progress.
+
+        Returns False if the search was no longer running (cancelled).
+        """
+        return self._execute(
             "update searches set status = 'paused', status_note = %s,"
-            " resume_at = %s where id = %s",
+            " resume_at = %s where id = %s and status = 'running'",
             (note, resume_at, search_id),
         )
 
@@ -151,16 +192,18 @@ class SearchRepository:
         finished_at: datetime,
         result_snapshot: dict[str, Any] | None,
         run_summary: dict[str, Any] | None,
-    ) -> None:
+    ) -> bool:
         """Record the final stage and finish the search in one update.
 
         Doing both in a single statement means a crash can never leave a
-        search running with no stages left to run.
+        search running with no stages left to run. Returns False if the
+        search was no longer running (cancelled).
         """
-        self._execute(
+        return self._execute(
             "update searches set status = 'completed', stages_completed = %s,"
             " counts = %s, outcome = %s, finished_at = %s, result_snapshot = %s,"
-            " run_summary = %s, status_note = null where id = %s",
+            " run_summary = %s, status_note = null"
+            " where id = %s and status = 'running'",
             (
                 stages_completed,
                 Jsonb(counts),
@@ -172,12 +215,51 @@ class SearchRepository:
             ),
         )
 
-    def mark_failed(self, search_id: UUID, note: str, finished_at: datetime) -> None:
-        """Stop a search with a plain-language failure note."""
-        self._execute(
+    def mark_failed(self, search_id: UUID, note: str, finished_at: datetime) -> bool:
+        """Stop a running search with a plain-language failure note.
+
+        Returns False if the search was no longer running (cancelled).
+        """
+        return self._execute(
             "update searches set status = 'failed', status_note = %s,"
-            " finished_at = %s where id = %s",
+            " finished_at = %s where id = %s and status = 'running'",
             (note, finished_at, search_id),
+        )
+
+    def cancel(self, search_id: UUID, now: datetime) -> Search | None:
+        """Cancel a queued, running or paused search, keeping its progress.
+
+        Returns the cancelled search, or None if it was not active.
+        """
+        return self._fetch_one(
+            "update searches set status = 'cancelled', status_note = %s,"
+            " resume_at = null, finished_at = %s"
+            " where id = %s and status in ('queued', 'running', 'paused')"
+            f" returning {_SEARCH_COLUMNS}",
+            (CANCELLED_NOTE, now, search_id),
+        )
+
+    def is_cancelled(self, search_id: UUID) -> bool:
+        """Return whether the search has been cancelled."""
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "select status = 'cancelled' from searches where id = %s",
+                (search_id,),
+            ).fetchone()
+        return bool(row and row[0])
+
+    def requeue_failed(self, search_id: UUID) -> Search | None:
+        """Put a failed search back at the end of the queue.
+
+        Its completed stages and counts are kept, so the run continues
+        from the last completed stage. Returns None if it had not failed.
+        """
+        return self._fetch_one(
+            "update searches set status = 'queued', status_note = null,"
+            " finished_at = null,"
+            " queue_seq = nextval(pg_get_serial_sequence('searches', 'queue_seq'))"
+            f" where id = %s and status = 'failed' returning {_SEARCH_COLUMNS}",
+            (search_id,),
         )
 
     def _fetch_one(self, sql: str, params: tuple[Any, ...]) -> Search | None:
@@ -186,6 +268,7 @@ class SearchRepository:
             row = cur.fetchone()
             return Search(**row) if row is not None else None
 
-    def _execute(self, sql: str, params: tuple[Any, ...]) -> None:
+    def _execute(self, sql: str, params: tuple[Any, ...]) -> bool:
+        """Run one statement; return whether it changed any row."""
         with self._pool.connection() as conn:
-            conn.execute(sql, params)
+            return conn.execute(sql, params).rowcount > 0

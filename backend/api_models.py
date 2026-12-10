@@ -57,6 +57,8 @@ class SearchDetail(BaseModel):
     stages: list[StageDescription]
     stages_completed: int
     counts: dict[str, Any]
+    # Searches ahead of this one; set only while it is queued.
+    queue_position: int | None
     status_note: str | None
     resume_at: datetime | None
     created_at: datetime

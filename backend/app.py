@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, status
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Response, status
 
 from backend.api_models import (
     CreateSearchRequest,
@@ -22,7 +22,7 @@ from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
 from backend.pipeline import Stage, stage_descriptions
-from backend.searches import Search, SearchRepository
+from backend.searches import ACTIVE_STATUSES, Search, SearchRepository
 from backend.settings import Settings, load_settings
 from backend.stages import default_stages
 from backend.status import latest_prompt_versions, summarize_usage
@@ -41,11 +41,11 @@ def create_app(
 ) -> FastAPI:
     """Build the app; tests pass fakes and drive the worker themselves."""
     resolved_clock = clock or SystemClock()
-    resolved_stages = stages or default_stages()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         resolved_settings = settings or load_settings()
+        resolved_stages = stages or default_stages()
         pool = open_pool(resolved_settings)
         apply_migrations(pool)
         searches = SearchRepository(pool)
@@ -90,10 +90,18 @@ def create_app(
     response_model=CreateSearchResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def create_search(body: CreateSearchRequest, request: Request) -> CreateSearchResponse:
-    """Queue a new search for the question."""
+def create_search(
+    body: CreateSearchRequest, request: Request, response: Response
+) -> CreateSearchResponse:
+    """Queue a new search, or reopen a recent completed one of the same question."""
     searches: SearchRepository = request.app.state.searches
-    search = searches.create(body.query, request.app.state.clock.now())
+    now = request.app.state.clock.now()
+    existing = searches.find_reusable(body.query, now)
+    if existing is not None:
+        logger.info("search=%s reused for an identical question", existing.id)
+        response.status_code = status.HTTP_200_OK
+        return CreateSearchResponse(search_id=existing.id, reused=True)
+    search = searches.create(body.query, now)
     logger.info("search=%s queued", search.id)
     return CreateSearchResponse(search_id=search.id, reused=False)
 
@@ -118,10 +126,51 @@ def list_searches(request: Request) -> list[SearchSummary]:
 def get_search(search_id: UUID, request: Request) -> SearchDetail:
     """Return one search with its progress or result snapshot."""
     searches: SearchRepository = request.app.state.searches
-    search = searches.get(search_id)
-    if search is None:
-        raise HTTPException(status_code=404, detail="Search not found.")
-    return _to_detail(search, request.app.state.stages)
+    return _to_detail(_get_or_404(searches, search_id), request)
+
+
+@router.post("/searches/{search_id}/cancel", response_model=SearchDetail)
+def cancel_search(search_id: UUID, request: Request) -> SearchDetail:
+    """Cancel a queued, running or paused search; its progress is kept."""
+    searches: SearchRepository = request.app.state.searches
+    _get_or_404(searches, search_id)
+    cancelled = searches.cancel(search_id, request.app.state.clock.now())
+    if cancelled is None:
+        raise HTTPException(status_code=409, detail="This search has already finished.")
+    logger.info("search=%s cancelled", search_id)
+    return _to_detail(cancelled, request)
+
+
+@router.post("/searches/{search_id}/retry", response_model=SearchDetail)
+def retry_search(search_id: UUID, request: Request) -> SearchDetail:
+    """Queue a failed search again; it continues from its last completed stage."""
+    searches: SearchRepository = request.app.state.searches
+    _get_or_404(searches, search_id)
+    requeued = searches.requeue_failed(search_id)
+    if requeued is None:
+        raise HTTPException(status_code=409, detail="Only a failed search can retry.")
+    logger.info(
+        "search=%s requeued for retry from stage %d",
+        search_id,
+        requeued.stages_completed,
+    )
+    return _to_detail(requeued, request)
+
+
+@router.post(
+    "/searches/{search_id}/run-again",
+    response_model=CreateSearchResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def run_search_again(search_id: UUID, request: Request) -> CreateSearchResponse:
+    """Start a fresh search for the same question, skipping reuse."""
+    searches: SearchRepository = request.app.state.searches
+    original = _get_or_404(searches, search_id)
+    if original.status in ACTIVE_STATUSES:
+        raise HTTPException(status_code=409, detail="This search is still in progress.")
+    search = searches.create(original.query, request.app.state.clock.now())
+    logger.info("search=%s queued to run %s again", search.id, original.id)
+    return CreateSearchResponse(search_id=search.id, reused=False)
 
 
 @router.get("/status", response_model=StatusResponse)
@@ -142,7 +191,16 @@ def get_status(request: Request) -> StatusResponse:
     )
 
 
-def _to_detail(search: Search, stages: list[Stage]) -> SearchDetail:
+def _get_or_404(searches: SearchRepository, search_id: UUID) -> Search:
+    search = searches.get(search_id)
+    if search is None:
+        raise HTTPException(status_code=404, detail="Search not found.")
+    return search
+
+
+def _to_detail(search: Search, request: Request) -> SearchDetail:
+    searches: SearchRepository = request.app.state.searches
+    stages: list[Stage] = request.app.state.stages
     return SearchDetail(
         id=search.id,
         query=search.query,
@@ -151,6 +209,7 @@ def _to_detail(search: Search, stages: list[Stage]) -> SearchDetail:
         stages=[StageDescription(**stage) for stage in stage_descriptions(stages)],
         stages_completed=search.stages_completed,
         counts=search.counts,
+        queue_position=searches.queue_position(search),
         status_note=search.status_note,
         resume_at=search.resume_at,
         created_at=search.created_at,

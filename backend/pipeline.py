@@ -9,13 +9,18 @@ from backend.core.guarded_calls import GuardedService
 from backend.searches import Search
 
 
+class SearchCancelledError(Exception):
+    """Raised inside a stage when the user has cancelled its search."""
+
+
 @dataclass(frozen=True)
 class StageContext:
     """Everything a stage may use while running for one search.
 
     External calls go only through `services` (keyed by service name), so
     they are cached, budgeted and rate limited. `record_progress` saves
-    live counts mid-stage; they stay visible if the stage pauses or fails.
+    live counts mid-stage; they stay visible if the stage pauses, fails or
+    is cancelled. Long stages call `stop_if_cancelled` between AI batches.
     """
 
     search: Search
@@ -23,6 +28,12 @@ class StageContext:
     clock: Clock
     services: Mapping[str, GuardedService]
     record_progress: Callable[[dict[str, Any]], None]
+    is_cancelled: Callable[[], bool]
+
+    def stop_if_cancelled(self) -> None:
+        """Raise `SearchCancelledError` if the search has been cancelled."""
+        if self.is_cancelled():
+            raise SearchCancelledError(str(self.search.id))
 
 
 @dataclass(frozen=True)

@@ -11,7 +11,7 @@ import psycopg
 from backend.core.budget import BudgetExceededError
 from backend.core.clock import Clock
 from backend.core.guarded_calls import GuardedService
-from backend.pipeline import Stage, StageContext
+from backend.pipeline import SearchCancelledError, Stage, StageContext
 from backend.searches import Search, SearchRepository
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,11 @@ class Worker:
     background thread. A paused search holds the queue until its resume
     time; paused searches are checked on the first step after startup and
     then every `paused_check_seconds`.
+
+    Cancellation is seen between stages (a cancelled search is never picked
+    again) and inside stages that call `StageContext.stop_if_cancelled`.
+    Every status change from here only applies to a running search, so a
+    stage that finishes after its search was cancelled cannot undo that.
     """
 
     def __init__(
@@ -107,11 +112,15 @@ class Worker:
             clock=self._clock,
             services=self._services,
             record_progress=record_progress,
+            is_cancelled=lambda: self._searches.is_cancelled(search.id),
         )
         try:
             result = stage.run(context)
         except psycopg.OperationalError:
             raise
+        except SearchCancelledError:
+            logger.info("search=%s stage=%s stopped: cancelled", search.id, stage.key)
+            return
         except BudgetExceededError as exceeded:
             self._stop_at_cap(search, stage, exceeded)
             return
@@ -119,9 +128,10 @@ class Worker:
             # Translate any stage bug or unexpected error into a failed search
             # with a plain note; the details stay in the log only.
             logger.exception("search=%s stage=%s failed", search.id, stage.key)
-            self._searches.mark_failed(
+            if not self._searches.mark_failed(
                 search.id, _UNEXPECTED_FAILURE_NOTE, self._clock.now()
-            )
+            ):
+                _log_cancelled_meanwhile(search, stage)
             return
 
         counts = {**live_counts, **result.counts}
@@ -140,7 +150,7 @@ class Worker:
             return
 
         outcome = result.outcome or "results"
-        self._searches.mark_completed(
+        completed = self._searches.mark_completed(
             search.id,
             stages_completed=stages_completed,
             counts=counts,
@@ -149,6 +159,9 @@ class Worker:
             result_snapshot=result.result_snapshot,
             run_summary=None,
         )
+        if not completed:
+            _log_cancelled_meanwhile(search, stage)
+            return
         logger.info("search=%s completed outcome=%s", search.id, outcome)
 
     def _stop_at_cap(
@@ -166,9 +179,14 @@ class Worker:
                 stage.key,
                 exceeded.service,
             )
-            self._searches.mark_failed(search.id, exceeded.note, self._clock.now())
+            if not self._searches.mark_failed(
+                search.id, exceeded.note, self._clock.now()
+            ):
+                _log_cancelled_meanwhile(search, stage)
             return
-        self._searches.mark_paused(search.id, exceeded.note, exceeded.resume_at)
+        if not self._searches.mark_paused(search.id, exceeded.note, exceeded.resume_at):
+            _log_cancelled_meanwhile(search, stage)
+            return
         logger.info(
             "search=%s stage=%s service=%s paused until %s",
             search.id,
@@ -176,3 +194,11 @@ class Worker:
             exceeded.service,
             exceeded.resume_at.isoformat(),
         )
+
+
+def _log_cancelled_meanwhile(search: Search, stage: Stage) -> None:
+    logger.info(
+        "search=%s stage=%s finished after the search was cancelled; kept cancelled",
+        search.id,
+        stage.key,
+    )
