@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #faf9f5;
+  --color-sidebar: #f0eee6;
+  --color-line: #e3e0d6;
+  --color-ink: #1f1e1d;
+  --color-muted: #5f5d58;
+  --color-accent: #b5532f;
+  --color-accent-soft: #f4e3da;
+  --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
