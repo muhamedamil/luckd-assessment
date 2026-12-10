@@ -1,0 +1,111 @@
+// Typed access to the backend API. Shapes mirror backend/api_models.py.
+
+export type SearchStatus =
+  | 'queued'
+  | 'running'
+  | 'paused'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+
+export type SearchOutcome = 'results' | 'out_of_scope' | 'not_enough_discussion'
+
+export type ConfidenceLabel = 'high' | 'medium' | 'low' | 'insufficient'
+
+export interface SearchSummary {
+  id: string
+  query: string
+  status: SearchStatus
+  outcome: SearchOutcome | null
+  created_at: string
+}
+
+export interface StageDescription {
+  key: string
+  label: string
+}
+
+export interface ScoreWithConfidence {
+  score: number | null
+  confidence: ConfidenceLabel
+}
+
+export interface RestaurantResult {
+  id: string
+  rank: number
+  name: string
+  area: string | null
+  cuisine: string | null
+  headline: ScoreWithConfidence
+  aspects: {
+    quality: ScoreWithConfidence
+    taste: ScoreWithConfidence
+    value: ScoreWithConfidence
+  }
+  mention_count: number
+  instagram_coverage: 'full' | 'partial' | 'none'
+}
+
+export interface ResultSnapshot {
+  restaurants: RestaurantResult[]
+  is_stub?: boolean
+}
+
+export interface SearchDetail {
+  id: string
+  query: string
+  status: SearchStatus
+  outcome: SearchOutcome | null
+  stages: StageDescription[]
+  stages_completed: number
+  counts: Record<string, number>
+  status_note: string | null
+  resume_at: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  result_snapshot: ResultSnapshot | null
+  run_summary: Record<string, unknown> | null
+}
+
+export class ApiError extends Error {}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  })
+  if (!response.ok) {
+    throw new ApiError(await describeError(response))
+  }
+  return (await response.json()) as T
+}
+
+async function describeError(response: Response): Promise<string> {
+  if (response.status === 422) {
+    return 'Type a question about restaurants in Bengaluru (up to 200 characters).'
+  }
+  if (response.status === 404) {
+    return 'That search no longer exists.'
+  }
+  return 'The app could not reach its backend. Is it running?'
+}
+
+export function createSearch(query: string): Promise<{ search_id: string; reused: boolean }> {
+  return requestJson('/api/searches', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  })
+}
+
+export function listSearches(): Promise<SearchSummary[]> {
+  return requestJson('/api/searches')
+}
+
+export function getSearch(searchId: string): Promise<SearchDetail> {
+  return requestJson(`/api/searches/${encodeURIComponent(searchId)}`)
+}
+
+export function isActive(status: SearchStatus): boolean {
+  return status === 'queued' || status === 'running' || status === 'paused'
+}
