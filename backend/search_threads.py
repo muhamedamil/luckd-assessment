@@ -23,7 +23,11 @@ class SearchThreadRepository:
 
     def record(self, search_id: UUID, found: list[ThreadFound]) -> None:
         """Store the broad pass's kept threads; repeating it changes nothing."""
-        with self._pool.connection() as conn, conn.cursor() as cur:
+        with (
+            self._pool.connection() as conn,
+            conn.transaction(),
+            conn.cursor() as cur,
+        ):
             cur.executemany(
                 "insert into search_threads (search_id, thread_id, query, query_rank)"
                 " values (%s, %s, %s, %s) on conflict do nothing",

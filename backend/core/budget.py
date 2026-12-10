@@ -55,6 +55,14 @@ def next_reset(instant: datetime, day_resets_in: str) -> datetime:
     return datetime.combine(tomorrow, time.min, tzinfo=zone).astimezone(UTC)
 
 
+def has_usage_cap(limits: ServiceLimits) -> bool:
+    """Return whether any daily, per-search or total cap applies."""
+    return any(
+        cap is not None
+        for cap in (limits.daily_cap, limits.per_search_cap, limits.total_cap)
+    )
+
+
 def check_budget(
     limits: ServiceLimits, usage: Usage, cost: float, now: datetime
 ) -> None:
@@ -120,6 +128,11 @@ class BudgetLedger:
         """
         now = self._clock.now()
         day = usage_day(now, limits.day_resets_in)
+        if not has_usage_cap(limits):
+            # Nothing to check, so no lock or read: one insert, one round trip.
+            with self._pool.connection() as conn:
+                self._record(conn, limits.name, day, search_id, cost, now)
+            return
         with self._pool.connection() as conn, conn.transaction():
             conn.execute(
                 "select pg_advisory_xact_lock(hashtext('budget:' || %s))",
@@ -137,18 +150,29 @@ class BudgetLedger:
                     usage.total,
                 )
                 raise
-            conn.execute(
-                "insert into budget_usage"
-                " (service, usage_day, search_id, amount, recorded_at)"
-                " values (%s, %s, %s, %s, %s)",
-                (limits.name, day, search_id, cost, now),
-            )
+            self._record(conn, limits.name, day, search_id, cost, now)
 
     def usage(self, limits: ServiceLimits, search_id: UUID | None = None) -> Usage:
         """Return the service's usage today, for one search, and in total."""
         day = usage_day(self._clock.now(), limits.day_resets_in)
         with self._pool.connection() as conn:
             return self._read_usage(conn, limits.name, day, search_id)
+
+    @staticmethod
+    def _record(
+        conn: Connection,
+        service: str,
+        day: date,
+        search_id: UUID | None,
+        cost: float,
+        now: datetime,
+    ) -> None:
+        conn.execute(
+            "insert into budget_usage"
+            " (service, usage_day, search_id, amount, recorded_at)"
+            " values (%s, %s, %s, %s, %s)",
+            (service, day, search_id, cost, now),
+        )
 
     @staticmethod
     def _read_usage(

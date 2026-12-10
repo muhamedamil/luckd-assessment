@@ -13,11 +13,18 @@ logger = logging.getLogger(__name__)
 
 
 def open_pool(settings: Settings) -> ConnectionPool:
-    """Open a small connection pool and verify the database is reachable."""
+    """Open a small connection pool and verify the database is reachable.
+
+    Connections are in autocommit mode: a single statement is one round
+    trip, not three (BEGIN, statement, COMMIT), which matters when the
+    database is a few hundred milliseconds away. Code that needs several
+    statements to succeed together opens `conn.transaction()` itself.
+    """
     pool = ConnectionPool(
         conninfo=settings.database_url,
         min_size=settings.pool_min_size,
         max_size=settings.pool_max_size,
+        kwargs={"autocommit": True},
         open=False,
     )
     pool.open(wait=True, timeout=30)
@@ -37,7 +44,6 @@ def apply_migrations(pool: ConnectionPool) -> list[str]:
             " version text primary key,"
             " applied_at timestamptz not null default now())"
         )
-        conn.commit()
         already_applied = {
             row[0] for row in conn.execute("select version from schema_migrations")
         }
