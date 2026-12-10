@@ -4,15 +4,15 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Reddit client via PRAW with OAuth credentials from the environment; 60 requests per minute; honors rate-limit headers; 5 retries with exponential backoff and jitter on 5xx; responses cached
-- [ ] Subreddit list lives in settings and is verified against the live API (nonexistent subreddits removed and noted)
+- [x] Subreddit list lives in settings and is verified against the live API (nonexistent subreddits removed and noted)
 - [x] One multi-subreddit search per query, relevance over all time; threads merged and deduplicated by id; top 60 kept and fetched with top-level comments (limited "load more" expansion)
 - [x] Query-to-thread mapping stored per search
 - [x] Progress card shows threads and comments collected
 - [x] Repeating the stage makes zero new Reddit calls
-- [ ] Recorded Reddit fixtures captured for the Seam 1 fakes
+- [x] Recorded Reddit fixtures captured for the Seam 1 fakes
 
 ## Comments
 
@@ -24,3 +24,6 @@
 - Thread choice: merged by id, ranked by the number of queries that found it, then best position in any query, then upvotes, then id; top 60 kept. Each thread is fetched with `depth=1`, sorted by top, up to 100 comments, plus one "load more" request of up to 100 ids. Replies to comments are dropped.
 - `search_threads` (migration 005) has one row per (kept thread, query that found it) with the thread's rank in that query. Thread content is not stored: S3 should read it back through `RedditReader.fetch_thread`, which hits the cache. The search API returns `threads_per_query`, which the progress card shows next to each query.
 - Comment authors are raw handles in the API cache; hash them with `AUTHOR_HASH_SALT` before they reach `mentions` (ticket 07).
+- Subreddits checked live on 2026-12-10: r/bangalore (public, 1.12M members), r/bengaluru (public, 117K), r/bangalorefoodies (public, 20.7K) and r/BangaloreFood (restricted, 8 members). "Restricted" only limits who can post, so the check now accepts it, but r/BangaloreFood was removed from the list because it has no discussion. None were missing.
+- Recorded fixtures: 3 searches and 6 threads for the Indiranagar question and its variations, authors pseudonymized, text cut to 500 characters. None of them had a "load more" link, so the hand-written fixtures stay for parser edge cases and for a Seam 1 test of "load more" (through `search_default`).
+- Live S2 check (real Reddit, fake Gemini, local test database): "best food spots in Indiranagar" kept 60 threads with 914 top-level comments in 48 s and 64 Reddit requests (3 searches, 60 threads, 1 "load more"). Running it again made 0 new Reddit requests. The full search in the UI still waits on Gemini, which failed stage 1 of the user's last search with an HTTP error.
