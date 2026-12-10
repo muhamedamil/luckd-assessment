@@ -45,7 +45,10 @@ class InstagramOutcome:
     mentions: int
     status: str | None
     build: str | None
-    cost_usd: float | None
+    # What the run was charged against the Apify caps before it started:
+    # its spending limit, so never less than Apify bills. The cost Apify
+    # reports as the run finishes is still rising, so it is not used.
+    charged_usd: float | None
     note: str | None
 
     def counts(self, actor_id: str) -> dict[str, Any]:
@@ -57,7 +60,7 @@ class InstagramOutcome:
                 "actor": actor_id,
                 "build": self.build,
                 "status": self.status,
-                "cost_usd": self.cost_usd,
+                "charged_usd": self.charged_usd,
                 "note": self.note,
             },
         }
@@ -190,7 +193,7 @@ def run_instagram_pass(
         build=None
         if result.get("build_number") is None
         else str(result["build_number"]),
-        cost_usd=result.get("usage_usd"),
+        charged_usd=estimate,
         note=None if status == SUCCEEDED else STOPPED_EARLY_NOTE,
     )
 

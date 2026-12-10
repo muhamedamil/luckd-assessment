@@ -116,7 +116,8 @@ export interface InstagramRun {
   /** The actor build that ran; null when no run happened. */
   build: string | null
   status: string | null
-  cost_usd: number | null
+  /** Charged to the Apify budget before the run (its spending limit); absent in older searches. */
+  charged_usd?: number | null
   /** Why Instagram was skipped or cut short; null when it finished. */
   note: string | null
 }

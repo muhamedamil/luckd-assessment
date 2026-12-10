@@ -82,6 +82,8 @@ def test_one_capped_scrape_covers_the_top_ten_restaurants(
         for name, coverage in _coverage(search).items():
             assert coverage == ("full" if name in top_ten else "none")
         assert search["counts"]["instagram"]["build"] == "0.0.776"
+        # The run's spending limit, not the fake's reported cost.
+        assert search["counts"]["instagram"]["charged_usd"] == request.max_charge_usd
         usage = app.client.get("/api/status").json()
         assert any(
             service["service"] == "apify" and service["used"] > 0

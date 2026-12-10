@@ -221,7 +221,9 @@ function InstagramLine({ search }: { search: SearchDetail }) {
     <p className="text-sm text-muted">
       {run.status !== null &&
         `Instagram: ${posts} ${posts === 1 ? 'post' : 'posts'} read, ${mentions} collected as mentions before cleaning` +
-          (run.cost_usd !== null ? ` for about $${run.cost_usd.toFixed(2)}` : '') +
+          (run.charged_usd != null
+            ? `, $${run.charged_usd.toFixed(2)} charged to the Apify budget`
+            : '') +
           ` (${run.actor}, build ${run.build ?? 'unknown'}). `}
       {run.note}
     </p>
