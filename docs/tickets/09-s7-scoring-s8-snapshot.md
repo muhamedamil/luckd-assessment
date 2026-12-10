@@ -20,3 +20,5 @@
 ## Comments
 
 **From ticket 07 (2026-12-11):** "Reused" means collected by an earlier search within 7 days, not scored. If that earlier search was cancelled or failed after S5, the restaurant has mentions but no signals, and a later search that reuses it would never score it. Decide reuse for scoring by whether the restaurant's mentions already have signals, not by the S5 reuse flag. The frozen restaurants a search collected itself are those whose `restaurants.last_collected_by_search` is that search.
+
+**From ticket 08 (2026-12-11):** Score only mentions with `exclusion_reason is null` (and `clean_text` set); send `clean_text`, which has links removed and emoji kept, and check evidence spans against it. `language` holds "en", "hi" and "kn" joined by "+". `flags.promo` marks promos, which are already excluded; `flags.ai_confirmed` marks a restaurant match the AI settled, a candidate for a lower `c_entity`. S6 already writes 0 to 3 AI calls per search; the spec's call estimate does not include them.
