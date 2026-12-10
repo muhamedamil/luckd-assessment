@@ -34,6 +34,16 @@ class SearchThreadRepository:
                 [(search_id, f.thread_id, f.query, f.query_rank) for f in found],
             )
 
+    def thread_ids(self, search_id: UUID) -> list[str]:
+        """Return the ids of the threads the broad pass kept, in id order."""
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                "select distinct thread_id from search_threads where search_id = %s"
+                " order by thread_id",
+                (search_id,),
+            ).fetchall()
+        return [row[0] for row in rows]
+
     def threads_per_query(self, search_id: UUID) -> dict[str, int]:
         """Return how many kept threads each query found."""
         with self._pool.connection() as conn:
