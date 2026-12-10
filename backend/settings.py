@@ -5,8 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import yaml
 from dotenv import load_dotenv
+from psycopg.conninfo import conninfo_to_dict
 
 _CONFIG_PATH = Path(__file__).parent / "config" / "settings.yaml"
 
@@ -64,6 +66,7 @@ def load_settings(database_url: str | None = None) -> Settings:
             "DATABASE_URL is not set. Copy .env.example to .env and paste the "
             "Supabase session pooler URL."
         )
+    _require_parseable_database_url(url)
     with _CONFIG_PATH.open(encoding="utf-8") as config_file:
         config = yaml.safe_load(config_file)
     external_calls = config["external_calls"]
@@ -82,6 +85,26 @@ def load_settings(database_url: str | None = None) -> Settings:
             for name, raw in external_calls["services"].items()
         },
     )
+
+
+def _require_parseable_database_url(url: str) -> None:
+    """Reject a malformed database URL without ever echoing it.
+
+    psycopg's parse errors quote the offending part of the URL, which is
+    often the password, and its pool would log that on every retry. So the
+    URL is checked once here and the original message is dropped.
+
+    Raises:
+        SettingsError: if the URL cannot be parsed.
+    """
+    try:
+        conninfo_to_dict(url)
+    except psycopg.ProgrammingError:
+        raise SettingsError(
+            "DATABASE_URL could not be parsed. If the password contains special "
+            "characters such as ( ) % @ : / #, percent-encode them (for example "
+            "% becomes %25) or reset the password to letters and digits."
+        ) from None
 
 
 def _parse_service_limits(name: str, raw: dict[str, Any]) -> ServiceLimits:
