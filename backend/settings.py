@@ -3,6 +3,7 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import yaml
 from dotenv import load_dotenv
@@ -15,6 +16,26 @@ class SettingsError(Exception):
 
 
 @dataclass(frozen=True)
+class ServiceLimits:
+    """The caps one external service is held to.
+
+    Usage is counted in `usage_unit` (requests, or US dollars for spend);
+    a cap of None does not apply to the service.
+    """
+
+    name: str
+    label: str
+    usage_unit: str
+    day_resets_in: str
+    requests_per_minute: float | None = None
+    daily_cap: float | None = None
+    per_search_cap: float | None = None
+    total_cap: float | None = None
+    timeout_seconds: float | None = None
+    backoff_seconds_on_429: tuple[float, ...] = ()
+
+
+@dataclass(frozen=True)
 class Settings:
     """Runtime configuration for the backend."""
 
@@ -24,13 +45,17 @@ class Settings:
     pool_min_size: int
     pool_max_size: int
     worker_idle_poll_seconds: float
+    paused_check_seconds: float
+    ai_model: str
+    max_concurrent_requests: int
+    services: dict[str, ServiceLimits]
 
 
 def load_settings(database_url: str | None = None) -> Settings:
     """Build settings from the config file, using `DATABASE_URL` unless overridden.
 
     Raises:
-        SettingsError: if no database URL is available.
+        SettingsError: if no database URL is available or the config is invalid.
     """
     load_dotenv()
     url = database_url or os.environ.get("DATABASE_URL")
@@ -41,6 +66,7 @@ def load_settings(database_url: str | None = None) -> Settings:
         )
     with _CONFIG_PATH.open(encoding="utf-8") as config_file:
         config = yaml.safe_load(config_file)
+    external_calls = config["external_calls"]
     return Settings(
         database_url=url,
         host=config["server"]["host"],
@@ -48,4 +74,37 @@ def load_settings(database_url: str | None = None) -> Settings:
         pool_min_size=int(config["database"]["pool_min_size"]),
         pool_max_size=int(config["database"]["pool_max_size"]),
         worker_idle_poll_seconds=float(config["worker"]["idle_poll_seconds"]),
+        paused_check_seconds=float(config["worker"]["paused_check_seconds"]),
+        ai_model=str(config["ai"]["model"]),
+        max_concurrent_requests=int(external_calls["max_concurrent_requests"]),
+        services={
+            name: _parse_service_limits(name, raw)
+            for name, raw in external_calls["services"].items()
+        },
     )
+
+
+def _parse_service_limits(name: str, raw: dict[str, Any]) -> ServiceLimits:
+    try:
+        return ServiceLimits(
+            name=name,
+            label=str(raw["label"]),
+            usage_unit=str(raw["usage_unit"]),
+            day_resets_in=str(raw["day_resets_in"]),
+            requests_per_minute=_optional_float(raw.get("requests_per_minute")),
+            daily_cap=_optional_float(raw.get("daily_cap")),
+            per_search_cap=_optional_float(raw.get("per_search_cap")),
+            total_cap=_optional_float(raw.get("total_cap")),
+            timeout_seconds=_optional_float(raw.get("timeout_seconds")),
+            backoff_seconds_on_429=tuple(
+                float(delay) for delay in raw.get("backoff_seconds_on_429", [])
+            ),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid limits for service {name!r} in settings.yaml: {error}"
+        ) from error
+
+
+def _optional_float(value: Any) -> float | None:
+    return None if value is None else float(value)

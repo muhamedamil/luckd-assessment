@@ -13,3 +13,40 @@ database:
 worker:
   # How long the worker sleeps when there is nothing to do.
   idle_poll_seconds: 1.0
+  # How often a paused search is checked against its resume time.
+  paused_check_seconds: 60
+
+ai:
+  # Confirm the model id in Google AI Studio before relying on it.
+  model: gemini-3.5-flash-lite
+
+# Every external call goes through these limits. Usage is counted per call in
+# `usage_unit`; a cap left out (or null) does not apply to that service.
+# `day_resets_in` is the time zone whose midnight starts a new usage day.
+external_calls:
+  # At most this many requests in flight at once within a run.
+  max_concurrent_requests: 3
+  services:
+    gemini:
+      label: Gemini calls
+      usage_unit: requests
+      requests_per_minute: 8
+      # Well under the forum-reported 500 per day of the free tier.
+      daily_cap: 400
+      day_resets_in: America/Los_Angeles
+      backoff_seconds_on_429: [30, 60, 120]
+    reddit:
+      label: Reddit requests
+      usage_unit: requests
+      requests_per_minute: 60
+      day_resets_in: UTC
+      # Reddit waits inside the run instead of pausing it.
+      backoff_seconds_on_429: [30, 60, 120]
+    apify:
+      label: Apify spend
+      usage_unit: usd
+      per_search_cap: 0.50
+      total_cap: 3.50
+      timeout_seconds: 300
+      day_resets_in: UTC
+      backoff_seconds_on_429: []
