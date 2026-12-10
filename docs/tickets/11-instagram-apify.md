@@ -1,6 +1,6 @@
 # 11: Instagram captions through Apify, capped
 
-**What to build:** Each search adds a small Instagram pass: one Apify Instagram Hashtag Scraper call covering the top 10 non-reused frozen restaurants, captions only. Instagram mentions flow through cleaning and scoring like Reddit ones. Each restaurant shows an Instagram coverage chip, the evidence panel has a platform filter, and any Instagram failure or spent budget leaves the search finishing on Reddit alone. Starts with a 2-hashtag pilot to confirm cost and data quality. See [SPEC.md](../SPEC.md) "Stages" (S5, Instagram) and "External limits".
+**What to build:** Each search adds a small Instagram pass: one Apify Instagram Hashtag Scraper call covering the top 10 frozen restaurants that are not reused or have no Instagram coverage yet, captions only. Instagram mentions flow through cleaning and scoring like Reddit ones. Each restaurant shows an Instagram coverage chip, the evidence panel has a platform filter, and any Instagram failure or spent budget leaves the search finishing on Reddit alone. Starts with a 2-hashtag pilot to confirm cost and data quality. See [SPEC.md](../SPEC.md) "Stages" (S5, Instagram) and "External limits".
 
 **Blocked by:** 08
 
@@ -36,3 +36,5 @@
 - Every post found by a restaurant's hashtag becomes a mention of it, so a caption that does not name it stays visible as an excluded `uncertain_match` rather than vanishing.
 - Coverage lives on `restaurants.instagram_coverage` (migration 011): `full` for every hashtag of a finished run, `partial` for a restaurant with posts when the run stopped early, `none` past the top 10 or when Instagram failed, had no token or hit a cap. Reused restaurants keep theirs. The spec and glossary now say so.
 - UI: coverage chip in the results table, platform filter in the evidence panel (a citation click resets it so the cited mention is on the page).
+
+**Decision (2026-12-11), reused restaurants:** the ticket first covered only non-reused restaurants, so restaurants collected before Instagram existed (all of "best cafes in bangalore") could never get Instagram: "Run again" reuses them. The owner chose to cover the top 10 frozen restaurants that are not reused *or* have no Instagram coverage yet, so a new search, not a backfill of a finished one, adds Instagram to restaurants Reddit already found. `restaurants.instagram_collected_by_search` keeps a restaurant on the list for the search that covered it, so a restart sends the same request and hits the cache instead of paying again. New mentions of a reused restaurant are cleaned and scored by S6 and S7 as before (both already handle a reused restaurant with uncleaned or unscored mentions). Seam 1 test: `test_a_reused_restaurant_without_instagram_gets_it_on_the_next_search`.
