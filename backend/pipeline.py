@@ -1,0 +1,48 @@
+"""The ordered stages of a run and the contract each stage implements."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from backend.core.clock import Clock
+from backend.searches import Search
+
+
+@dataclass(frozen=True)
+class StageContext:
+    """Everything a stage may read while running for one search."""
+
+    search: Search
+    counts: dict[str, Any]
+    clock: Clock
+
+
+@dataclass(frozen=True)
+class StageResult:
+    """What a stage produced.
+
+    `counts` are merged into the search's progress counts. Setting `outcome`
+    ends the run early (for example an out-of-scope question); the final
+    stage sets it together with `result_snapshot`.
+    """
+
+    counts: dict[str, Any] = field(default_factory=dict)
+    outcome: str | None = None
+    result_snapshot: dict[str, Any] | None = None
+
+
+StageFunction = Callable[[StageContext], StageResult]
+
+
+@dataclass(frozen=True)
+class Stage:
+    """One named step of a run."""
+
+    key: str
+    label: str
+    run: StageFunction
+
+
+def stage_descriptions(stages: list[Stage]) -> list[dict[str, str]]:
+    """Return the stage keys and labels for the UI checklist."""
+    return [{"key": stage.key, "label": stage.label} for stage in stages]
