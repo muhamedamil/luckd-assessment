@@ -13,6 +13,7 @@ from backend.ai.prompts import latest_prompt_versions
 from backend.api_models import (
     CreateSearchRequest,
     CreateSearchResponse,
+    FrozenRestaurantResponse,
     QueryThreads,
     SearchDetail,
     SearchSummary,
@@ -24,12 +25,15 @@ from backend.core.budget import BudgetLedger
 from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
+from backend.frozen_lists import FrozenListRepository
 from backend.pipeline import Stage, stage_descriptions
 from backend.reddit.client import PrawRedditClient, RedditClient
+from backend.restaurants import RestaurantRepository
+from backend.search_candidates import SearchCandidateRepository
 from backend.search_threads import SearchThreadRepository
 from backend.searches import ACTIVE_STATUSES, Search, SearchRepository
 from backend.settings import Settings, load_settings
-from backend.stages import default_stages
+from backend.stages import StageStores, default_stages
 from backend.status import summarize_usage
 from backend.worker import Worker
 
@@ -55,13 +59,17 @@ def create_app(
         pool = open_pool(resolved_settings)
         apply_migrations(pool)
         searches = SearchRepository(pool)
-        search_threads = SearchThreadRepository(pool)
+        stores = StageStores(
+            search_threads=SearchThreadRepository(pool),
+            search_candidates=SearchCandidateRepository(pool),
+            restaurants=RestaurantRepository(pool),
+            frozen_lists=FrozenListRepository(pool),
+        )
         resolved_stages = stages or default_stages(
             ai_client or _gemini_client(resolved_settings),
             reddit_client or PrawRedditClient(resolved_settings.reddit),
-            resolved_settings.reddit,
-            search_threads,
-            resolved_settings.stub_stage_seconds,
+            resolved_settings,
+            stores,
         )
         services = build_guarded_services(resolved_settings, pool, resolved_clock)
         worker = Worker(
@@ -73,7 +81,8 @@ def create_app(
             paused_check_seconds=resolved_settings.paused_check_seconds,
         )
         app.state.searches = searches
-        app.state.search_threads = search_threads
+        app.state.search_threads = stores.search_threads
+        app.state.frozen_lists = stores.frozen_lists
         app.state.budget = BudgetLedger(pool, resolved_clock)
         app.state.settings = resolved_settings
         app.state.worker = worker
@@ -243,7 +252,17 @@ def _to_detail(search: Search, request: Request) -> SearchDetail:
         run_summary=search.run_summary,
         variations=(search.variations or {}).get("queries", []),
         threads_per_query=_threads_per_query(search, request),
+        frozen_list=_frozen_list(search, request),
     )
+
+
+def _frozen_list(search: Search, request: Request) -> list[FrozenRestaurantResponse]:
+    """Return the search's frozen list with the stats it was chosen by."""
+    frozen_lists: FrozenListRepository = request.app.state.frozen_lists
+    return [
+        FrozenRestaurantResponse(**vars(entry))
+        for entry in frozen_lists.frozen_list(search.id)
+    ]
 
 
 def _threads_per_query(search: Search, request: Request) -> list[QueryThreads]:

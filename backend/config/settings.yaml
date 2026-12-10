@@ -44,6 +44,27 @@ reddit:
   server_error_retries: 5
   server_error_backoff_base_seconds: 2
 
+# Stages S3 (extract names) and S4 (rank and freeze).
+discovery:
+  # Thread text sent to the AI per extraction call, estimated as characters
+  # divided by `chars_per_token`. About 5 calls for a 60-thread broad pass.
+  extraction_batch_input_tokens: 35000
+  chars_per_token: 4
+  # A longer post or comment is cut to this many characters.
+  max_item_chars: 2000
+  # Name pairs that might be one restaurant, asked about per AI call, and
+  # at most this many per search (the most discussed first), so 0-5 calls.
+  disambiguation_pairs_per_call: 30
+  max_disambiguation_pairs: 150
+  # A restaurant qualifies for the frozen list when it is discussed in at
+  # least this many threads by at least this many distinct authors.
+  min_threads: 2
+  min_authors: 2
+  frozen_list_size: 18
+  # Fewer qualifying restaurants than this ends the search as
+  # "not enough discussion" instead of scoring a thin list.
+  min_qualifying_restaurants: 5
+
 # Every external call goes through these limits. Usage is counted per call in
 # `usage_unit`; a cap left out (or null) does not apply to that service.
 # `day_resets_in` is the time zone whose midnight starts a new usage day.

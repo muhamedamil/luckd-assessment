@@ -1,0 +1,22 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\"pairs\": [{\"first\": \"umesh\", \"second\": \"Umesh Refreshments\", \"same\": true}, {\"first\": \"Lavone\", \"second\": \"Lavonne\", \"same\": true}, {\"first\": \"pishon pizza\", \"second\": \"Psiphon Pizza\", \"same\": true}, {\"first\": \"sendhoor\", \"second\": \"Sendhoor coffee\", \"same\": true}, {\"first\": \"4p pizza\", \"second\": \"pizza 4ps\", \"same\": true}, {\"first\": \"4PS Pizza\", \"second\": \"pizza 4ps\", \"same\": true}, {\"first\": \"backyard burgers\", \"second\": \"backyard burgers and grill\", \"same\": true}, {\"first\": \"Concu\", \"second\": \"Conçu\", \"same\": true}, {\"first\": \"Marvante\", \"second\": \"marvanthe\", \"same\": true}, {\"first\": \"Pizza 4P\", \"second\": \"pizza 4ps\", \"same\": true}, {\"first\": \"Tandoori taal\", \"second\": \"Tandoori task\", \"same\": true}, {\"first\": \"4p pizza\", \"second\": \"4PS Pizza\", \"same\": true}, {\"first\": \"4p pizza\", \"second\": \"Pizza 4P\", \"same\": true}, {\"first\": \"4PS Pizza\", \"second\": \"Pizza 4P\", \"same\": true}, {\"first\": \"backyard burgers and grill\", \"second\": \"Cafe Grill\", \"same\": false}, {\"first\": \"magnolia\", \"second\": \"Magnolia Bakery\", \"same\": true}, {\"first\": \"tandoori tal\", \"second\": \"Tandoori task\", \"same\": true}, {\"first\": \"umesh\", \"second\": \"Umesh Refreshment\", \"same\": true}]}"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 520,
+    "candidatesTokenCount": 2100,
+    "totalTokenCount": 2620
+  },
+  "modelVersion": "gemini-3.5-flash-lite"
+}

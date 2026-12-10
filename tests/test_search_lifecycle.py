@@ -24,8 +24,9 @@ def test_a_search_completes_with_a_snapshot(harness: Harness) -> None:
     assert finished["outcome"] == "results"
     assert finished["stages_completed"] == 8
     assert finished["counts"]["threads_found"] > 0
-    restaurants = finished["result_snapshot"]["restaurants"]
-    assert [r["rank"] for r in restaurants] == list(range(1, len(restaurants) + 1))
+    frozen = finished["frozen_list"]
+    assert frozen
+    assert [r["rank"] for r in frozen] == list(range(1, len(frozen) + 1))
     assert finished["started_at"] is not None
     assert finished["finished_at"] is not None
 

@@ -60,7 +60,15 @@ class Harness:
     reddit: FakeRedditClient
 
 
-_TABLES_TO_EMPTY = ("search_threads", "searches", "budget_usage", "api_cache")
+_TABLES_TO_EMPTY = (
+    "search_frozen",
+    "search_candidates",
+    "restaurants",
+    "search_threads",
+    "searches",
+    "budget_usage",
+    "api_cache",
+)
 
 StartApp = Callable[..., AbstractContextManager[Harness]]
 

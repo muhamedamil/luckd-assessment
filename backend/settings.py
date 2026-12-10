@@ -60,6 +60,21 @@ class RedditSettings:
 
 
 @dataclass(frozen=True)
+class DiscoverySettings:
+    """How S3 extracts restaurant names and S4 freezes the list."""
+
+    extraction_batch_input_tokens: int
+    chars_per_token: int
+    max_item_chars: int
+    disambiguation_pairs_per_call: int
+    max_disambiguation_pairs: int
+    min_threads: int
+    min_authors: int
+    frozen_list_size: int
+    min_qualifying_restaurants: int
+
+
+@dataclass(frozen=True)
 class Settings:
     """Runtime configuration for the backend."""
 
@@ -78,6 +93,7 @@ class Settings:
     max_concurrent_requests: int
     services: dict[str, ServiceLimits]
     reddit: RedditSettings
+    discovery: DiscoverySettings
 
 
 def load_settings(database_url: str | None = None) -> Settings:
@@ -114,6 +130,7 @@ def load_settings(database_url: str | None = None) -> Settings:
             for name, raw in external_calls["services"].items()
         },
         reddit=_parse_reddit_settings(config["reddit"]),
+        discovery=_parse_discovery_settings(config["discovery"]),
     )
 
 
@@ -185,6 +202,17 @@ def _parse_reddit_settings(raw: dict[str, Any]) -> RedditSettings:
     except (KeyError, TypeError, ValueError) as error:
         raise SettingsError(
             f"Invalid reddit settings in settings.yaml: {error}"
+        ) from error
+
+
+def _parse_discovery_settings(raw: dict[str, Any]) -> DiscoverySettings:
+    try:
+        return DiscoverySettings(
+            **{name: int(raw[name]) for name in DiscoverySettings.__dataclass_fields__}
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid discovery settings in settings.yaml: {error}"
         ) from error
 
 

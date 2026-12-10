@@ -54,6 +54,18 @@ class QueryThreads(BaseModel):
     threads: int
 
 
+class FrozenRestaurantResponse(BaseModel):
+    """One restaurant of a search's frozen list and why it was chosen."""
+
+    rank: int
+    restaurant_id: UUID
+    name: str
+    area: str | None
+    threads: int
+    authors: int
+    upvotes: int
+
+
 class SearchDetail(BaseModel):
     """Everything the UI needs to show one search."""
 
@@ -78,6 +90,9 @@ class SearchDetail(BaseModel):
     # The question and each variation with the kept threads it found;
     # empty until the broad pass has run.
     threads_per_query: list[QueryThreads]
+    # The restaurants S4 froze, ranked by discussion; empty until then
+    # and for a search that stopped with too little discussion.
+    frozen_list: list[FrozenRestaurantResponse]
 
 
 class ServiceUsageResponse(BaseModel):

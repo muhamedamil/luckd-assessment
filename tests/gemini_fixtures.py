@@ -1,12 +1,24 @@
 """Recorded Gemini `generateContent` responses and a fake that replays them."""
 
 import json
+from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from backend.ai.gemini import parse_answer_json
+from backend.ai.prompts import load_prompt
+from backend.discovery.threads import thread_items
+from backend.reddit.listings import parse_thread
+from tests.reddit_fixtures import FIXTURES_DIR as REDDIT_FIXTURES_DIR
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "gemini"
+
+# The names-related fixtures cover every post and comment in the recorded
+# Reddit fixtures. The extraction answer cites Reddit ids; the fake turns
+# them into the batch's own numbering, so one answer serves every batch.
+DEFAULT_EXTRACT_FIXTURES = ("extract_names_recorded",)
+DEFAULT_DISAMBIGUATE_FIXTURES = ("disambiguate_names_recorded",)
 
 
 def recorded_response(name: str) -> dict[str, Any]:
@@ -15,17 +27,30 @@ def recorded_response(name: str) -> dict[str, Any]:
 
 
 class FakeGeminiClient:
-    """Replays one recorded response per call through the real answer parser.
+    """Replays recorded responses through the real answer parser.
 
-    Counts calls and keeps each user input, so tests can check that a
-    cached answer made no call.
+    Each prompt has its own queue of fixtures: the positional names answer
+    the check-and-expand prompt, the keywords the later prompts. A queue
+    repeats its last fixture. Counts calls per prompt and keeps each user
+    input, so tests can check that a cached answer made no call.
     """
 
     model = "fake-gemini"
 
-    def __init__(self, *fixture_names: str) -> None:
-        self._fixture_names = list(fixture_names)
+    def __init__(
+        self,
+        *check_fixtures: str,
+        extract_names: Sequence[str] = DEFAULT_EXTRACT_FIXTURES,
+        disambiguate_names: Sequence[str] = DEFAULT_DISAMBIGUATE_FIXTURES,
+    ) -> None:
+        self._queues = {
+            "check_and_expand": list(check_fixtures),
+            "extract_names": list(extract_names),
+            "disambiguate_names": list(disambiguate_names),
+        }
+        self._prompt_by_text = {load_prompt(name).text: name for name in self._queues}
         self.user_inputs: list[str] = []
+        self.calls_by_prompt: Counter[str] = Counter()
 
     @property
     def calls(self) -> int:
@@ -33,15 +58,45 @@ class FakeGeminiClient:
         return len(self.user_inputs)
 
     def replay(self, *fixture_names: str) -> None:
-        """Answer the next calls with these fixtures instead."""
-        self._fixture_names = list(fixture_names)
+        """Answer the next check-and-expand calls with these fixtures."""
+        self._queues["check_and_expand"] = list(fixture_names)
 
     def generate_json(self, instructions: str, user_input: str) -> Any:
-        """Parse the next recorded response, repeating the last one."""
+        """Parse the next recorded response for this prompt."""
+        prompt = self._prompt_by_text[instructions]
         self.user_inputs.append(user_input)
-        name = (
-            self._fixture_names.pop(0)
-            if len(self._fixture_names) > 1
-            else self._fixture_names[0]
-        )
-        return parse_answer_json(recorded_response(name))
+        self.calls_by_prompt[prompt] += 1
+        queue = self._queues[prompt]
+        name = queue.pop(0) if len(queue) > 1 else queue[0]
+        answer = parse_answer_json(recorded_response(name))
+        if prompt == "extract_names":
+            return _renumbered(answer, json.loads(user_input))
+        return answer
+
+
+def _renumbered(answer: Any, sent: dict[str, Any]) -> Any:
+    """Rewrite Reddit ids in a recorded extraction as the batch's numbers.
+
+    A batch item is matched to its Reddit post or comment by its text;
+    cited items not in the batch are left out, as the model would.
+    """
+    reddit_ids = _reddit_id_by_text()
+    batch_id = {reddit_ids.get(item["text"]): item["id"] for item in sent["items"]}
+    restaurants = []
+    for entry in answer.get("restaurants", []):
+        ids = [batch_id[i] for i in entry.get("item_ids", []) if i in batch_id]
+        if ids:
+            restaurants.append({**entry, "item_ids": ids})
+    return {"restaurants": restaurants}
+
+
+_REDDIT_ID_BY_TEXT: dict[str, str] = {}
+
+
+def _reddit_id_by_text() -> dict[str, str]:
+    if not _REDDIT_ID_BY_TEXT:
+        for path in REDDIT_FIXTURES_DIR.glob("thread_*.json"):
+            thread = parse_thread(json.loads(path.read_text(encoding="utf-8")))
+            for item in thread_items(thread, max_chars=2000):
+                _REDDIT_ID_BY_TEXT[item.text] = item.item_id
+    return _REDDIT_ID_BY_TEXT
