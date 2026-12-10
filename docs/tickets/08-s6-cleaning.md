@@ -4,7 +4,7 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] Steps run in the spec's order: drop deleted, removed, bot and restaurant-owner content; normalize (NFKC, URLs stripped, sentiment emoji kept, whitespace collapsed) keeping raw text; exact and near-duplicate (token-set similarity at least 90) dedupe within a restaurant; script and language tagging without translation; promo flags; entity resolution with AI only for ambiguous cases; texts under 4 words dropped; cap of 40 per restaurant (top by weight plus seeded sample, seed 42)
 - [x] One text about several restaurants yields one mention per restaurant, each with its relevant sentence
