@@ -103,7 +103,7 @@ def rerun_rows(result: RerunResult) -> list[dict[str, Any]]:
             "Same sentiment direction",
             sign,
             "share",
-            f"{result.readings_compared} readings compared; {detail}",
+            f"{_count(result.readings_compared, 'reading')} compared; {detail}",
             "Read a second time with the cache bypassed, "
             + (
                 f"{sign:.0%} of readings kept the same direction (positive, neutral "
@@ -132,8 +132,8 @@ def perturbation_rows(
     for result in results:
         what = _PERTURBATION_TEXT[result.name]
         detail = (
-            f"{result.mentions_removed} mentions removed; {result.moved} of "
-            f"{result.restaurants} restaurants moved; top-{top_n} overlap "
+            f"{_count(result.mentions_removed, 'mention')} removed; {result.moved} of "
+            f"{_count(result.restaurants, 'restaurant')} moved; top-{top_n} overlap "
             f"{result.top_overlap:.0%}"
         )
         if result.kendall_tau is None:
@@ -164,7 +164,10 @@ def perturbation_rows(
 
 
 def _correlation_row(result: SplitHalfResult) -> dict[str, Any]:
-    detail = f"{result.restaurants} restaurants, {result.repeats} random splits"
+    detail = (
+        f"{_count(result.restaurants, 'restaurant')}, "
+        f"{_count(result.repeats, 'random split')}"
+    )
     if not result.correlations:
         return row(
             SPLIT_HALF,
@@ -197,7 +200,8 @@ def _agreement_row(
         agreement.label,
         share,
         "share",
-        f"{agreement.restaurants} restaurants, {agreement.pairs} splits",
+        f"{_count(agreement.restaurants, 'restaurant')}, "
+        f"{_count(agreement.pairs, 'split')}",
         when_empty if share is None else sentence.format(share=f"{share:.0%}"),
     )
 
@@ -215,6 +219,10 @@ def _threshold_verdict(result: SplitHalfResult) -> str:
         "Thin evidence agrees as well as the rest here, so the threshold may be "
         "stricter than this data needs."
     )
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" + ("" if number == 1 else "s")
 
 
 def _likeness(tau: float) -> str:
