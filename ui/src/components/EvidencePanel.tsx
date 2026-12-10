@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { Mention } from '../api'
 import { useRestaurantEvidence } from '../hooks'
@@ -12,6 +12,21 @@ interface EvidencePanelProps {
 }
 
 const PLATFORM_LABELS: Record<string, string> = { reddit: 'Reddit', instagram: 'Instagram' }
+
+/** Why cleaning left a mention out, in the words the panel shows. */
+const EXCLUSION_LABELS: Record<string, string> = {
+  deleted: 'Deleted or removed',
+  bot: 'Posted by a bot',
+  owner: "Restaurant's own account",
+  duplicate: 'Duplicate of another mention',
+  promo: 'Promo or paid post',
+  uncertain_match: 'Uncertain match: may be about another place',
+  not_bengaluru: 'Not in Bengaluru',
+  too_short: 'Too short to hold an opinion',
+  capped: 'Over the 40-mention cap',
+}
+
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', hi: 'Hindi', kn: 'Kannada' }
 
 /**
  * Right-side panel listing the mentions behind one restaurant. Focus moves to
@@ -77,6 +92,7 @@ export function EvidencePanel({ searchId, restaurantId, restaurantName, onClose 
 }
 
 function MentionList({ mentions }: { mentions: Mention[] }) {
+  const [showExcluded, setShowExcluded] = useState(false)
   if (mentions.length === 0) {
     return (
       <p className="text-sm text-muted">
@@ -84,16 +100,40 @@ function MentionList({ mentions }: { mentions: Mention[] }) {
       </p>
     )
   }
+  const counted = mentions.filter((mention) => mention.exclusion_reason === null)
+  const excluded = mentions.filter((mention) => mention.exclusion_reason !== null)
   return (
     <>
       <p className="text-sm text-muted">
-        {mentions.length} {mentions.length === 1 ? 'mention' : 'mentions'}, most upvoted first.
+        {counted.length} {counted.length === 1 ? 'mention counts' : 'mentions count'}, most
+        upvoted first.
       </p>
       <ul className="mt-3 space-y-3">
-        {mentions.map((mention) => (
+        {counted.map((mention) => (
           <MentionCard key={mention.id} mention={mention} />
         ))}
       </ul>
+      {excluded.length > 0 && (
+        <section className="mt-5 border-t border-line pt-4" aria-label="Excluded mentions">
+          <button
+            type="button"
+            aria-expanded={showExcluded}
+            aria-controls="excluded-mentions"
+            onClick={() => setShowExcluded((shown) => !shown)}
+            className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-paper hover:text-ink focus:outline-2 focus:outline-accent"
+          >
+            {showExcluded ? 'Hide' : 'Show'} {excluded.length} excluded{' '}
+            {excluded.length === 1 ? 'mention' : 'mentions'}
+          </button>
+          {showExcluded && (
+            <ul id="excluded-mentions" className="mt-3 space-y-3">
+              {excluded.map((mention) => (
+                <MentionCard key={mention.id} mention={mention} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </>
   )
 }
@@ -101,13 +141,23 @@ function MentionList({ mentions }: { mentions: Mention[] }) {
 function MentionCard({ mention }: { mention: Mention }) {
   const platform = PLATFORM_LABELS[mention.platform] ?? mention.platform
   const showFullText = mention.text.trim() !== mention.relevant_sentence.trim()
+  const excluded = mention.exclusion_reason !== null
   return (
-    <li id={`mention-${mention.id}`} className="rounded-xl border border-line p-3 text-sm">
+    <li
+      id={`mention-${mention.id}`}
+      className={`rounded-xl border p-3 text-sm ${excluded ? 'border-dashed border-line bg-paper' : 'border-line'}`}
+    >
+      {mention.exclusion_reason !== null && (
+        <p className="mb-2 text-xs font-medium text-ink">
+          Excluded: {EXCLUSION_LABELS[mention.exclusion_reason] ?? mention.exclusion_reason}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         <span className="rounded-full bg-paper px-2 py-0.5 text-ink">{platform}</span>
         <span>{mention.source_type}</span>
         <span aria-label={`${mention.upvotes} upvotes`}>▲ {mention.upvotes.toLocaleString()}</span>
         <span>{formatDate(mention.posted_at)}</span>
+        {mention.language && <span>{formatLanguage(mention.language)}</span>}
         <a
           href={mention.url}
           target="_blank"
@@ -143,6 +193,13 @@ function isTextFieldOutsidePanel(target: EventTarget | null): boolean {
     target instanceof HTMLTextAreaElement ||
     target.isContentEditable
   return isTextField && target.closest('aside[aria-labelledby="evidence-heading"]') === null
+}
+
+function formatLanguage(language: string): string {
+  return language
+    .split('+')
+    .map((code) => LANGUAGE_NAMES[code] ?? code)
+    .join(', ')
 }
 
 function formatDate(iso: string): string {

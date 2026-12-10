@@ -122,6 +122,8 @@ export interface Mention {
   parent_context: string | null
   upvotes: number
   posted_at: string
+  /** Languages the text is written in ("en", "hi", "kn" joined by "+"); null until cleaned. */
+  language: string | null
   /** Why the mention carries no weight; null while it counts. */
   exclusion_reason: string | null
 }

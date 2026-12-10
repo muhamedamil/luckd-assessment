@@ -14,6 +14,7 @@ const COUNT_LABELS: Record<string, string> = {
   mentions_collected: 'mentions collected',
   restaurants_reused: 'restaurants reused',
   mentions_kept: 'mentions kept after cleaning',
+  mentions_excluded: 'mentions excluded (promos, duplicates, …)',
   mentions_scored: 'mentions scored',
 }
 
