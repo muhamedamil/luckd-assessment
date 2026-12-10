@@ -48,6 +48,7 @@ class Settings:
     pool_max_size: int
     worker_idle_poll_seconds: float
     paused_check_seconds: float
+    stub_stage_seconds: float
     ai_model: str
     max_concurrent_requests: int
     services: dict[str, ServiceLimits]
@@ -78,6 +79,7 @@ def load_settings(database_url: str | None = None) -> Settings:
         pool_max_size=int(config["database"]["pool_max_size"]),
         worker_idle_poll_seconds=float(config["worker"]["idle_poll_seconds"]),
         paused_check_seconds=float(config["worker"]["paused_check_seconds"]),
+        stub_stage_seconds=float(config["worker"].get("stub_stage_seconds", 0)),
         ai_model=str(config["ai"]["model"]),
         max_concurrent_requests=int(external_calls["max_concurrent_requests"]),
         services={

@@ -45,7 +45,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         resolved_settings = settings or load_settings()
-        resolved_stages = stages or default_stages()
+        resolved_stages = stages or default_stages(resolved_settings.stub_stage_seconds)
         pool = open_pool(resolved_settings)
         apply_migrations(pool)
         searches = SearchRepository(pool)

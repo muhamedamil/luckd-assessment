@@ -15,6 +15,10 @@ worker:
   idle_poll_seconds: 1.0
   # How often a paused search is checked against its resume time.
   paused_check_seconds: 60
+  # Manual testing only: each placeholder stage waits this long, so queue
+  # position, Cancel and the progress card can be watched. 0 turns it off.
+  # Remove once the real stages (tickets 04-10) replace the placeholders.
+  stub_stage_seconds: 5
 
 ai:
   # Confirm the model id in Google AI Studio before relying on it.

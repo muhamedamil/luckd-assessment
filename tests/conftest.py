@@ -7,7 +7,7 @@ Start the database with `docker compose up -d` and set `TEST_DATABASE_URL`
 import os
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import psycopg
 import pytest
@@ -87,7 +87,7 @@ def start_app(empty_database: str) -> StartApp:
     ) -> Iterator[Harness]:
         resolved_clock = clock or FakeClock()
         app = create_app(
-            settings=settings or load_settings(database_url=empty_database),
+            settings=settings or _instant_stub_settings(empty_database),
             clock=resolved_clock,
             stages=stages,
             start_worker=False,
@@ -96,6 +96,11 @@ def start_app(empty_database: str) -> StartApp:
             yield Harness(client=client, worker=app.state.worker, clock=resolved_clock)
 
     return start
+
+
+def _instant_stub_settings(database_url: str) -> Settings:
+    """Load settings with the manual-testing stage delay turned off."""
+    return replace(load_settings(database_url=database_url), stub_stage_seconds=0)
 
 
 @pytest.fixture
