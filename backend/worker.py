@@ -12,6 +12,8 @@ from backend.core.budget import BudgetExceededError
 from backend.core.clock import Clock
 from backend.core.errors import UserFacingError
 from backend.core.guarded_calls import GuardedService
+from backend.evaluation.run import EvaluationRunner
+from backend.evaluations import Evaluation, EvaluationRepository
 from backend.pipeline import SearchCancelledError, Stage, StageContext
 from backend.searches import Search, SearchRepository
 
@@ -21,10 +23,14 @@ _UNEXPECTED_FAILURE_NOTE = (
     "Something went wrong while running this search. Nothing that was already "
     "collected was lost."
 )
+_EVALUATION_FAILURE_NOTE = (
+    "Something went wrong while running the evaluation. Use Run evaluation to "
+    "try again."
+)
 
 
 class Worker:
-    """Runs searches from a single first-in, first-out queue.
+    """Runs searches, and evaluations, from a single first-in, first-out queue.
 
     `process_one_step` advances the next search by exactly one stage, which
     lets tests drive the worker synchronously. `run_forever` repeats it on a
@@ -36,6 +42,9 @@ class Worker:
     again) and inside stages that call `StageContext.stop_if_cancelled`.
     Every status change from here only applies to a running search, so a
     stage that finishes after its search was cancelled cannot undo that.
+
+    An evaluation takes its turn in the same queue (one step, the whole
+    report) and pauses at the AI cap like a search, holding the queue.
     """
 
     def __init__(
@@ -46,8 +55,12 @@ class Worker:
         services: Mapping[str, GuardedService],
         idle_poll_seconds: float,
         paused_check_seconds: float,
+        evaluations: EvaluationRepository,
+        evaluation_runner: EvaluationRunner,
     ) -> None:
         self._searches = searches
+        self._evaluations = evaluations
+        self._evaluation_runner = evaluation_runner
         self._stages = stages
         self._clock = clock
         self._services = services
@@ -58,9 +71,13 @@ class Worker:
     def process_one_step(self) -> bool:
         """Run the next stage of the next search; return False if idle."""
         self._resume_due_paused_searches()
-        if self._searches.has_paused():
+        if self._searches.has_paused() or self._evaluations.has_paused():
             return False
         search = self._searches.next_to_process()
+        evaluation = self._next_evaluation(search)
+        if evaluation is not None:
+            self._run_evaluation(evaluation)
+            return True
         if search is None:
             return False
         if search.status == "queued":
@@ -98,6 +115,67 @@ class Worker:
         self._next_paused_check = now + self._paused_check_interval
         for search_id in self._searches.resume_due(now):
             logger.info("search=%s resumed after pause", search_id)
+        for evaluation_id in self._evaluations.resume_due(now):
+            logger.info("evaluation=%s resumed after pause", evaluation_id)
+
+    def _next_evaluation(self, search: Search | None) -> Evaluation | None:
+        """Return the evaluation whose turn it is, if any.
+
+        A running item finishes first; otherwise the one queued earlier.
+        """
+        evaluation = self._evaluations.next_to_process()
+        if evaluation is None:
+            return None
+        if evaluation.status == "running":
+            return evaluation
+        if search is None:
+            return evaluation
+        if search.status == "running" or search.queue_seq < evaluation.queue_seq:
+            return None
+        return evaluation
+
+    def _run_evaluation(self, evaluation: Evaluation) -> None:
+        """Compute and store the report, or pause or fail with a plain note."""
+        evaluations = self._evaluations
+        if evaluation.status == "queued":
+            evaluations.mark_running(evaluation.id, self._clock.now())
+            logger.info("evaluation=%s started", evaluation.id)
+        try:
+            report = self._evaluation_runner.run(
+                evaluation.id, self._services["gemini"]
+            )
+        except psycopg.OperationalError:
+            raise
+        except BudgetExceededError as exceeded:
+            if exceeded.resume_at is None:
+                evaluations.mark_failed(evaluation.id, exceeded.note, self._clock.now())
+            else:
+                evaluations.mark_paused(
+                    evaluation.id, exceeded.note, exceeded.resume_at
+                )
+            logger.info(
+                "evaluation=%s stopped at the %s cap", evaluation.id, exceeded.service
+            )
+            return
+        except UserFacingError as failure:
+            logger.warning(
+                "evaluation=%s failed: %s (%s)",
+                evaluation.id,
+                type(failure).__name__,
+                failure.detail,
+            )
+            evaluations.mark_failed(evaluation.id, failure.note, self._clock.now())
+            return
+        except Exception:
+            # Any bug becomes a failed evaluation with a plain note; the
+            # details stay in the log only.
+            logger.exception("evaluation=%s failed", evaluation.id)
+            evaluations.mark_failed(
+                evaluation.id, _EVALUATION_FAILURE_NOTE, self._clock.now()
+            )
+            return
+        evaluations.mark_completed(evaluation.id, report, self._clock.now())
+        logger.info("evaluation=%s completed", evaluation.id)
 
     def _run_next_stage(self, search: Search) -> None:
         stage = self._stages[search.stages_completed]

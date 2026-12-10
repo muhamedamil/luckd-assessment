@@ -14,6 +14,7 @@ from backend.ai.prompts import latest_prompt_versions
 from backend.api_models import (
     CreateSearchRequest,
     CreateSearchResponse,
+    EvaluationResponse,
     FrozenRestaurantResponse,
     MentionAspect,
     MentionResponse,
@@ -30,6 +31,8 @@ from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
 from backend.current_results import current_results
+from backend.evaluation.run import EvaluationRunner
+from backend.evaluations import Evaluation, EvaluationRepository
 from backend.frozen_lists import FrozenListRepository
 from backend.instagram.client import ApifyClient, HttpApifyClient
 from backend.mentions import MentionRepository, StoredMention
@@ -91,6 +94,7 @@ def create_app(
             stores,
         )
         services = build_guarded_services(resolved_settings, pool, resolved_clock)
+        evaluations = EvaluationRepository(pool)
         worker = Worker(
             searches=searches,
             stages=resolved_stages,
@@ -98,8 +102,17 @@ def create_app(
             services=services,
             idle_poll_seconds=resolved_settings.worker_idle_poll_seconds,
             paused_check_seconds=resolved_settings.paused_check_seconds,
+            evaluations=evaluations,
+            evaluation_runner=EvaluationRunner(
+                ai_client or _gemini_client(resolved_settings),
+                stores.mentions,
+                stores.scores,
+                resolved_settings.scoring,
+                resolved_settings.evaluation,
+            ),
         )
         app.state.searches = searches
+        app.state.evaluations = evaluations
         app.state.search_threads = stores.search_threads
         app.state.frozen_lists = stores.frozen_lists
         app.state.mentions = stores.mentions
@@ -311,6 +324,31 @@ def _restaurant_scores(
     return next((row for row in rows if row.get("id") == str(restaurant_id)), None)
 
 
+@router.post(
+    "/evaluations",
+    response_model=EvaluationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def start_evaluation(request: Request, response: Response) -> EvaluationResponse:
+    """Queue an evaluation, or return the one already waiting or running."""
+    evaluations: EvaluationRepository = request.app.state.evaluations
+    active = evaluations.active()
+    if active is not None:
+        response.status_code = status.HTTP_200_OK
+        return _evaluation_response(active, request)
+    evaluation = evaluations.create(request.app.state.clock.now())
+    logger.info("evaluation=%s queued", evaluation.id)
+    return _evaluation_response(evaluation, request)
+
+
+@router.get("/evaluations/latest", response_model=EvaluationResponse | None)
+def latest_evaluation(request: Request) -> EvaluationResponse | None:
+    """Return the most recent evaluation, or null if none was ever run."""
+    evaluations: EvaluationRepository = request.app.state.evaluations
+    latest = evaluations.latest()
+    return _evaluation_response(latest, request) if latest is not None else None
+
+
 @router.get("/status", response_model=StatusResponse)
 def get_status(request: Request) -> StatusResponse:
     """Return today's usage against each cap, the model and prompt versions."""
@@ -335,6 +373,25 @@ def _gemini_client(settings: Settings) -> GeminiClient:
         api_key=settings.gemini_api_key,
         model=settings.ai_model,
         timeout_seconds=gemini_limits.timeout_seconds or 60,
+    )
+
+
+def _evaluation_response(
+    evaluation: Evaluation, request: Request
+) -> EvaluationResponse:
+    searches: SearchRepository = request.app.state.searches
+    return EvaluationResponse(
+        id=evaluation.id,
+        status=evaluation.status,
+        queue_position=searches.count_ahead(evaluation.queue_seq)
+        if evaluation.status == "queued"
+        else None,
+        status_note=evaluation.status_note,
+        resume_at=evaluation.resume_at,
+        created_at=evaluation.created_at,
+        started_at=evaluation.started_at,
+        finished_at=evaluation.finished_at,
+        report=evaluation.report,
     )
 
 

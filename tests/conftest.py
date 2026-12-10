@@ -68,6 +68,7 @@ class Harness:
 
 
 _TABLES_TO_EMPTY = (
+    "evaluations",
     "mentions",
     "search_frozen",
     "search_candidates",

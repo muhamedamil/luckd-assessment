@@ -177,4 +177,21 @@ class StatusResponse(BaseModel):
     prompt_versions: dict[str, str]
 
 
+class EvaluationResponse(BaseModel):
+    """An evaluation's progress and, once completed, its report."""
+
+    id: UUID
+    status: str
+    # Searches ahead of it; set only while it is queued.
+    queue_position: int | None
+    status_note: str | None
+    resume_at: datetime | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    # `rows` of {group, label, value, unit, detail, sentence}, plus the
+    # model, prompt version, restaurant and mention counts it covered.
+    report: dict[str, Any] | None
+
+
 MentionResponse.model_rebuild()

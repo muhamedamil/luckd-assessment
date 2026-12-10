@@ -98,12 +98,19 @@ class SearchRepository:
         """
         if search.status != "queued":
             return None
+        return self.count_ahead(search.queue_seq)
+
+    def count_ahead(self, queue_seq: int) -> int:
+        """Return how many searches go before queue place `queue_seq`.
+
+        The running or paused search, and every search queued earlier.
+        """
         with self._pool.connection() as conn:
             row = conn.execute(
                 "select count(*) from searches"
                 " where status in ('running', 'paused')"
                 " or (status = 'queued' and queue_seq < %s)",
-                (search.queue_seq,),
+                (queue_seq,),
             ).fetchone()
         return int(row[0]) if row is not None else 0
 
