@@ -85,6 +85,10 @@ class SearchDetail(BaseModel):
     finished_at: datetime | None
     result_snapshot: dict[str, Any] | None
     run_summary: dict[str, Any] | None
+    # Until the search completes: the restaurants scored so far, ranked
+    # as a snapshot would rank them ({"restaurants": [...]}); None when
+    # none are scored yet or once the snapshot exists.
+    partial_results: dict[str, Any] | None
     # Rewordings of the question from stage S1; empty until it has run.
     variations: list[str]
     # The question and each variation with the kept threads it found;
@@ -104,6 +108,9 @@ class MentionResponse(BaseModel):
     source_type: str
     url: str
     text: str
+    # The text as scored (links removed); None until cleaned. Evidence
+    # spans are substrings of it.
+    clean_text: str | None
     # The sentence that names the restaurant; a substring of `text`.
     relevant_sentence: str
     # What a comment replies to: its thread's title and post, shortened.
@@ -116,6 +123,25 @@ class MentionResponse(BaseModel):
     # Why the mention carries no weight (see EXCLUSION_REASONS in
     # backend/cleaning/clean.py); None while it counts.
     exclusion_reason: str | None
+    # The AI's reading per aspect it discusses, with the mention's weight
+    # on that aspect; empty until scored or when it discusses none.
+    aspects: dict[str, "MentionAspect"]
+    # Sarcasm, hedging, second-hand, comparison and promo flags raised.
+    signal_flags: list[str]
+    # True when the AI could not read the mention after a retry.
+    signal_failed: bool
+
+
+class MentionAspect(BaseModel):
+    """One mention's sentiment on one aspect and the span showing it."""
+
+    sentiment: float
+    # "positive", "neutral" or "negative".
+    bucket: str
+    confidence: float
+    # Exact substring of the mention's cleaned text.
+    evidence: str
+    weight: float
 
 
 class RestaurantEvidence(BaseModel):
@@ -124,6 +150,10 @@ class RestaurantEvidence(BaseModel):
     restaurant_id: UUID
     name: str
     area: str | None
+    # The restaurant's row of the snapshot (or of the partial results
+    # while the search runs): headline and per-aspect scores, confidence,
+    # n_eff and sentiment counts. None until it is scored.
+    scores: dict[str, Any] | None
     mentions: list[MentionResponse]
 
 
@@ -145,3 +175,6 @@ class StatusResponse(BaseModel):
     services: list[ServiceUsageResponse]
     model: str
     prompt_versions: dict[str, str]
+
+
+MentionResponse.model_rebuild()

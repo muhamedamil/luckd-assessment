@@ -184,7 +184,6 @@ def test_without_an_author_salt_the_search_fails_plainly(
 ) -> None:
     settings = replace(
         load_settings(database_url=empty_database),
-        stub_stage_seconds=0,
         author_hash_salt=None,
     )
     with start_app(settings=settings) as app:

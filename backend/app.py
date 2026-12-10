@@ -4,6 +4,7 @@ import logging
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response, status
@@ -14,6 +15,7 @@ from backend.api_models import (
     CreateSearchRequest,
     CreateSearchResponse,
     FrozenRestaurantResponse,
+    MentionAspect,
     MentionResponse,
     QueryThreads,
     RestaurantEvidence,
@@ -27,11 +29,15 @@ from backend.core.budget import BudgetLedger
 from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
+from backend.current_results import current_results
 from backend.frozen_lists import FrozenListRepository
-from backend.mentions import MentionRepository
+from backend.mentions import MentionRepository, StoredMention
 from backend.pipeline import Stage, stage_descriptions
 from backend.reddit.client import PrawRedditClient, RedditClient
+from backend.restaurant_scores import RestaurantScoreRepository
 from backend.restaurants import RestaurantRepository
+from backend.scoring.aggregate import mention_weights, sentiment_bucket
+from backend.scoring.signals import FLAG_NAMES, Signal
 from backend.search_candidates import SearchCandidateRepository
 from backend.search_threads import SearchThreadRepository
 from backend.searches import ACTIVE_STATUSES, Search, SearchRepository
@@ -68,6 +74,7 @@ def create_app(
             restaurants=RestaurantRepository(pool),
             frozen_lists=FrozenListRepository(pool),
             mentions=MentionRepository(pool),
+            scores=RestaurantScoreRepository(pool),
         )
         resolved_stages = stages or default_stages(
             ai_client or _gemini_client(resolved_settings),
@@ -88,6 +95,7 @@ def create_app(
         app.state.search_threads = stores.search_threads
         app.state.frozen_lists = stores.frozen_lists
         app.state.mentions = stores.mentions
+        app.state.scores = stores.scores
         app.state.budget = BudgetLedger(pool, resolved_clock)
         app.state.settings = resolved_settings
         app.state.worker = worker
@@ -230,27 +238,69 @@ def get_restaurant_evidence(
             status_code=404, detail="That restaurant is not part of this search."
         )
     mentions: MentionRepository = request.app.state.mentions
+    settings: Settings = request.app.state.settings
+    stored = mentions.for_restaurant(restaurant_id, search.finished_at)
+    scored = mentions.scored([restaurant_id], search.finished_at).get(restaurant_id, [])
+    weights = mention_weights(scored, settings.scoring)
     return RestaurantEvidence(
         restaurant_id=restaurant.restaurant_id,
         name=restaurant.name,
         area=restaurant.area,
+        scores=_restaurant_scores(search, restaurant_id, request),
         mentions=[
-            MentionResponse(
-                id=mention.id,
-                platform=mention.platform,
-                source_type=mention.source_type,
-                url=mention.url,
-                text=mention.raw_text,
-                relevant_sentence=mention.relevant_sentence,
-                parent_context=mention.parent_context,
-                upvotes=mention.upvotes,
-                posted_at=mention.posted_at,
-                language=mention.language,
-                exclusion_reason=mention.exclusion_reason,
-            )
-            for mention in mentions.for_restaurant(restaurant_id, search.finished_at)
+            _mention_response(mention, weights.get(mention.id, {}), settings)
+            for mention in stored
         ],
     )
+
+
+def _mention_response(
+    mention: StoredMention, weights: dict[str, float], settings: Settings
+) -> MentionResponse:
+    """Describe one mention with its reading and weight per aspect."""
+    signal = Signal.from_json(mention.signal) if mention.signal else None
+    return MentionResponse(
+        id=mention.id,
+        platform=mention.platform,
+        source_type=mention.source_type,
+        url=mention.url,
+        text=mention.raw_text,
+        clean_text=mention.clean_text,
+        relevant_sentence=mention.relevant_sentence,
+        parent_context=mention.parent_context,
+        upvotes=mention.upvotes,
+        posted_at=mention.posted_at,
+        language=mention.language,
+        exclusion_reason=mention.exclusion_reason,
+        aspects={}
+        if signal is None
+        else {
+            aspect: MentionAspect(
+                sentiment=reading.sentiment,
+                bucket=sentiment_bucket(reading.sentiment, settings.scoring),
+                confidence=reading.confidence,
+                evidence=reading.evidence,
+                # An excluded mention carries no weight whatever it says.
+                weight=round(weights.get(aspect, 0.0), 3),
+            )
+            for aspect, reading in signal.aspects.items()
+        },
+        signal_flags=[]
+        if signal is None
+        else [name for name in FLAG_NAMES if signal.flagged(name)],
+        signal_failed=mention.signal_failed,
+    )
+
+
+def _restaurant_scores(
+    search: Search, restaurant_id: UUID, request: Request
+) -> dict[str, Any] | None:
+    """Return the restaurant's row of the snapshot or the partial results."""
+    if search.result_snapshot is not None:
+        rows = search.result_snapshot.get("restaurants", [])
+    else:
+        rows = (_partial_results(search, request) or {}).get("restaurants", [])
+    return next((row for row in rows if row.get("id") == str(restaurant_id)), None)
 
 
 @router.get("/status", response_model=StatusResponse)
@@ -306,10 +356,28 @@ def _to_detail(search: Search, request: Request) -> SearchDetail:
         finished_at=search.finished_at,
         result_snapshot=search.result_snapshot,
         run_summary=search.run_summary,
+        partial_results=_partial_results(search, request),
         variations=(search.variations or {}).get("queries", []),
         threads_per_query=_threads_per_query(search, request),
         frozen_list=_frozen_list(search, request),
     )
+
+
+def _partial_results(search: Search, request: Request) -> dict[str, Any] | None:
+    """Rank the restaurants scored so far, until the snapshot exists."""
+    if search.result_snapshot is not None or search.outcome is not None:
+        return None
+    settings: Settings = request.app.state.settings
+    results = current_results(
+        search.id,
+        request.app.state.frozen_lists,
+        request.app.state.mentions,
+        request.app.state.scores,
+        settings.scoring,
+    )
+    if not results.restaurants:
+        return None
+    return {"restaurants": results.restaurants, "unscored": results.unscored}
 
 
 def _frozen_list(search: Search, request: Request) -> list[FrozenRestaurantResponse]:

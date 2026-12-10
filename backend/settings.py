@@ -101,6 +101,30 @@ class CleaningSettings:
 
 
 @dataclass(frozen=True)
+class ScoringSettings:
+    """Stage S7 and S8 parameters; see settings.yaml for what each one means."""
+
+    signal_batch_size: int
+    prior_strength: float
+    sarcasm_or_hedging_factor: float
+    second_hand_factor: float
+    upvote_factor_per_doubling: float
+    upvote_factor_cap: float
+    insufficient_below_n_eff: float
+    insufficient_below_authors: int
+    low_below_n_eff: float
+    medium_below_n_eff: float
+    single_platform_high_n_eff: float
+    neutral_band: float
+    # Aspect name to its share of the headline; the keys are the aspects.
+    headline_weights: dict[str, float]
+    summary_batch_size: int
+    summary_mentions: int
+    summary_mention_chars: int
+    summary_note_mentions: int
+
+
+@dataclass(frozen=True)
 class Settings:
     """Runtime configuration for the backend."""
 
@@ -111,7 +135,6 @@ class Settings:
     pool_max_size: int
     worker_idle_poll_seconds: float
     paused_check_seconds: float
-    stub_stage_seconds: float
     ai_model: str
     # None when unset: the app still starts (demo data needs no keys) and
     # a search that needs the AI fails with a note saying what to set.
@@ -122,6 +145,7 @@ class Settings:
     discovery: DiscoverySettings
     collection: CollectionSettings
     cleaning: CleaningSettings
+    scoring: ScoringSettings
     # Salt for hashing author handles; None when unset, and a search that
     # reaches S5 then fails with a note saying what to set.
     author_hash_salt: str | None
@@ -152,7 +176,6 @@ def load_settings(database_url: str | None = None) -> Settings:
         pool_max_size=int(config["database"]["pool_max_size"]),
         worker_idle_poll_seconds=float(config["worker"]["idle_poll_seconds"]),
         paused_check_seconds=float(config["worker"]["paused_check_seconds"]),
-        stub_stage_seconds=float(config["worker"].get("stub_stage_seconds", 0)),
         ai_model=str(config["ai"]["model"]),
         gemini_api_key=os.environ.get("GEMINI_API_KEY") or None,
         max_concurrent_requests=int(external_calls["max_concurrent_requests"]),
@@ -164,6 +187,7 @@ def load_settings(database_url: str | None = None) -> Settings:
         discovery=_parse_discovery_settings(config["discovery"]),
         collection=_parse_collection_settings(config["collection"]),
         cleaning=_parse_cleaning_settings(config["cleaning"]),
+        scoring=_parse_scoring_settings(config["scoring"]),
         author_hash_salt=os.environ.get("AUTHOR_HASH_SALT") or None,
     )
 
@@ -287,6 +311,33 @@ def _parse_cleaning_settings(raw: dict[str, Any]) -> CleaningSettings:
             "exceed mentions_per_restaurant"
         )
     return settings
+
+
+def _parse_scoring_settings(raw: dict[str, Any]) -> ScoringSettings:
+    whole_numbers = {
+        "signal_batch_size",
+        "insufficient_below_authors",
+        "summary_batch_size",
+        "summary_mentions",
+        "summary_mention_chars",
+        "summary_note_mentions",
+    }
+    try:
+        return ScoringSettings(
+            headline_weights={
+                str(aspect): float(weight)
+                for aspect, weight in raw["headline_weights"].items()
+            },
+            **{
+                name: int(raw[name]) if name in whole_numbers else float(raw[name])
+                for name in ScoringSettings.__dataclass_fields__
+                if name != "headline_weights"
+            },
+        )
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid scoring settings in settings.yaml: {error}"
+        ) from error
 
 
 def _optional_float(value: Any) -> float | None:

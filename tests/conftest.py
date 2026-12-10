@@ -7,7 +7,7 @@ Start the database with `docker compose up -d` and set `TEST_DATABASE_URL`
 import os
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import psycopg
 import pytest
@@ -112,7 +112,7 @@ def start_app(empty_database: str) -> StartApp:
         resolved_ai = ai or FakeGeminiClient("check_in_scope")
         resolved_reddit = reddit or FakeRedditClient()
         app = create_app(
-            settings=settings or _instant_stub_settings(empty_database),
+            settings=settings or _test_settings(empty_database),
             clock=resolved_clock,
             stages=stages,
             start_worker=False,
@@ -131,9 +131,9 @@ def start_app(empty_database: str) -> StartApp:
     return start
 
 
-def _instant_stub_settings(database_url: str) -> Settings:
-    """Load settings with the manual-testing stage delay turned off."""
-    return replace(load_settings(database_url=database_url), stub_stage_seconds=0)
+def _test_settings(database_url: str) -> Settings:
+    """Load the real settings against the test database."""
+    return load_settings(database_url=database_url)
 
 
 @pytest.fixture

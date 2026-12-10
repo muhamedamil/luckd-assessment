@@ -18,7 +18,6 @@ def _settings_keeping(database_url: str, threads: int) -> Settings:
     settings = load_settings(database_url=database_url)
     return replace(
         settings,
-        stub_stage_seconds=0,
         reddit=replace(settings.reddit, broad_pass_threads=threads),
     )
 
@@ -56,8 +55,9 @@ def test_the_most_discussed_restaurants_are_frozen(start_app: StartApp) -> None:
     # A dish ("Filter coffee") never becomes a restaurant.
     assert "Filter coffee" not in names
     assert "The Filter Coffee" in names
-    # The finished search is unscored until the scoring stages exist.
-    assert search["result_snapshot"] == {"restaurants": [], "unscored": True}
+    # Every frozen restaurant reaches the snapshot, scored or not.
+    snapshot_ids = {r["id"] for r in search["result_snapshot"]["restaurants"]}
+    assert snapshot_ids == {r["restaurant_id"] for r in frozen}
 
 
 def test_names_are_read_from_cached_threads_with_few_ai_calls(

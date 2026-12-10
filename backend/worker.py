@@ -173,7 +173,7 @@ class Worker:
             outcome=outcome,
             finished_at=self._clock.now(),
             result_snapshot=result.result_snapshot,
-            run_summary=None,
+            run_summary=result.run_summary,
             note=result.note,
             variations=result.variations,
         )

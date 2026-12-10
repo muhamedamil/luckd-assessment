@@ -33,6 +33,7 @@ def ask_checked(
     prompt: Prompt,
     payload: Any,
     check: Callable[[Any], T],
+    attempt: int = 1,
 ) -> AiOutput[T]:
     """Ask the AI about `payload` and return the answer once `check` accepts it.
 
@@ -40,6 +41,10 @@ def ask_checked(
     prompt version. `check` runs before the answer is cached, so an answer
     it rejects (raising `AiResponseError`) is never reused: Retry asks
     again. It runs once more on the stored answer, which is cheap.
+
+    `attempt` above 1 asks afresh about a payload whose cached answer
+    was usable but incomplete (some items unanswered): it is part of the
+    cache key only then, so first attempts keep their existing keys.
     """
     user_input = json.dumps(payload, ensure_ascii=False)
 
@@ -48,11 +53,10 @@ def ask_checked(
         check(answer)
         return answer
 
-    answer = gemini.call(
-        search_id,
-        ai_signature(client.model, prompt.version, payload),
-        ask_and_check,
-    )
+    signature = ai_signature(client.model, prompt.version, payload)
+    if attempt > 1:
+        signature["attempt"] = attempt
+    answer = gemini.call(search_id, signature, ask_and_check)
     return AiOutput(
         value=check(answer), model=client.model, prompt_version=prompt.version
     )

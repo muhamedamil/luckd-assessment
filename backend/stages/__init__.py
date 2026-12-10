@@ -1,23 +1,26 @@
-"""Run stages. Each stage is replaced by its real implementation ticket by ticket."""
+"""The eight stages of a run, wired to their clients and stores."""
 
 from dataclasses import dataclass
 
 from backend.ai.gemini import AiClient
+from backend.ai.prompts import load_prompt
 from backend.frozen_lists import FrozenListRepository
 from backend.mentions import MentionRepository
-from backend.pipeline import Stage, StageContext, StageFunction, StageResult
+from backend.pipeline import Stage
 from backend.reddit.client import RedditClient
+from backend.restaurant_scores import RestaurantScoreRepository
 from backend.restaurants import RestaurantRepository
 from backend.search_candidates import SearchCandidateRepository
 from backend.search_threads import SearchThreadRepository
 from backend.settings import Settings
-from backend.stages import stubs
 from backend.stages.broad_pass import broad_pass_stage
 from backend.stages.check_and_expand import check_and_expand_stage
 from backend.stages.clean import clean_stage
 from backend.stages.collect import collect_stage
 from backend.stages.extract_names import extract_names_stage
 from backend.stages.freeze import freeze_stage
+from backend.stages.score import SCORE_PROMPT_NAME, score_stage
+from backend.stages.snapshot import snapshot_stage
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ class StageStores:
     restaurants: RestaurantRepository
     frozen_lists: FrozenListRepository
     mentions: MentionRepository
+    scores: RestaurantScoreRepository
 
 
 def default_stages(
@@ -39,14 +43,9 @@ def default_stages(
 ) -> list[Stage]:
     """Return the eight stages of a run in execution order.
 
-    Real stages make their AI calls through `ai_client` and their Reddit
+    Stages make their AI calls through `ai_client` and their Reddit
     requests through `reddit_client`, and keep their output in `stores`.
-    `settings.stub_stage_seconds` makes each placeholder stage wait that
-    long, so a run can be watched by hand; it has no effect on real stages.
     """
-
-    def stub(run: StageFunction) -> StageFunction:
-        return _delayed(run, settings.stub_stage_seconds)
 
     return [
         Stage(
@@ -98,17 +97,21 @@ def default_stages(
                 ai_client, settings.cleaning, settings.collection, stores.mentions
             ),
         ),
-        Stage("score", "Score quality, taste and value", stub(stubs.score)),
-        Stage("snapshot", "Save the results", stub(stubs.snapshot)),
+        Stage(
+            "score",
+            "Score quality, taste and value",
+            score_stage(ai_client, settings.scoring, stores.mentions, stores.scores),
+        ),
+        Stage(
+            "snapshot",
+            "Save the results",
+            snapshot_stage(
+                settings.scoring,
+                ai_client.model,
+                load_prompt(SCORE_PROMPT_NAME).version,
+                stores.mentions,
+                stores.scores,
+                stores.frozen_lists,
+            ),
+        ),
     ]
-
-
-def _delayed(run: StageFunction, seconds: float) -> StageFunction:
-    if seconds <= 0:
-        return run
-
-    def run_after_delay(context: StageContext) -> StageResult:
-        context.clock.sleep(seconds)
-        return run(context)
-
-    return run_after_delay

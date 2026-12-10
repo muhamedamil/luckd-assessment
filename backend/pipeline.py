@@ -43,12 +43,13 @@ class StageResult:
     `counts` are merged into the search's progress counts. Setting `outcome`
     ends the run early (for example an out-of-scope question, with `note`
     as the reply shown to the user); the final stage sets it together with
-    `result_snapshot`. `variations` is S1's stored output.
+    `result_snapshot` and `run_summary`. `variations` is S1's stored output.
     """
 
     counts: dict[str, Any] = field(default_factory=dict)
     outcome: str | None = None
     result_snapshot: dict[str, Any] | None = None
+    run_summary: dict[str, Any] | None = None
     note: str | None = None
     variations: dict[str, Any] | None = None
 

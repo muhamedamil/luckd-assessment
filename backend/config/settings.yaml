@@ -15,10 +15,6 @@ worker:
   idle_poll_seconds: 1.0
   # How often a paused search is checked against its resume time.
   paused_check_seconds: 60
-  # Manual testing only: each placeholder stage waits this long, so queue
-  # position, Cancel and the progress card can be watched. 0 turns it off.
-  # Remove once the real stages (tickets 04-10) replace the placeholders.
-  stub_stage_seconds: 5
 
 ai:
   # Confirm the model id in Google AI Studio before relying on it.
@@ -104,6 +100,46 @@ cleaning:
   # excluded as uncertain.
   resolution_batch_size: 40
   max_resolution_calls: 3
+
+# Stages S7 (score) and S8 (snapshot). Fixed up front; revisit only if
+# split-half reliability is poor.
+scoring:
+  # Mentions read by the AI per call. One that is missing from the answer
+  # (or answered wrongly) is asked once more, then marked failed.
+  signal_batch_size: 25
+  # Shrinkage: an aspect score is pulled toward neutral (5.0 on screen) as
+  # if it had `prior_strength` extra mentions of weight 1 and sentiment 0.
+  prior_strength: 5
+  # Weight factors: sarcasm or hedging scales the sentiment confidence;
+  # hearsay ("my friend said") counts at this fraction.
+  sarcasm_or_hedging_factor: 0.7
+  second_hand_factor: 0.5
+  # Upvote factor: 1 + per_doubling * log2(1 + upvotes), capped.
+  upvote_factor_per_doubling: 0.25
+  upvote_factor_cap: 2.0
+  # Confidence labels from the effective number of mentions (n_eff) and
+  # distinct authors: below the insufficient line there is no score.
+  insufficient_below_n_eff: 3
+  insufficient_below_authors: 3
+  low_below_n_eff: 6
+  medium_below_n_eff: 15
+  # Evidence from a single platform needs this n_eff to be labeled high.
+  single_platform_high_n_eff: 25
+  # A sentiment within this distance of 0 counts as neutral in the
+  # positive, neutral and negative counts.
+  neutral_band: 0.25
+  # Headline blend over the aspects with sufficient evidence; with none,
+  # the overall reading's score when that has sufficient evidence.
+  headline_weights: {quality: 0.4, taste: 0.4, value: 0.2}
+  # Evidence summaries for restaurants with no headline: restaurants per
+  # AI call, and the most upvoted kept mentions sent for each (cut to
+  # this many characters).
+  summary_batch_size: 3
+  summary_mentions: 12
+  summary_mention_chars: 300
+  # Evidence notes for readings without a score: the most upvoted
+  # mentions giving that reading sent for each.
+  summary_note_mentions: 8
 
 # Every external call goes through these limits. Usage is counted per call in
 # `usage_unit`; a cap left out (or null) does not apply to that service.

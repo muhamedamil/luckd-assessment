@@ -21,7 +21,6 @@ def _settings_keeping(database_url: str, threads: int) -> Settings:
     settings = load_settings(database_url=database_url)
     return replace(
         settings,
-        stub_stage_seconds=0,
         reddit=replace(settings.reddit, broad_pass_threads=threads),
     )
 
