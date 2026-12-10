@@ -24,6 +24,9 @@ from backend.settings import SettingsError, load_settings
 # and a private or banned one with 403 or 404.
 _MISSING_STATUSES = {302, 403, 404}
 
+# Anyone can read and search these; "restricted" only limits who posts.
+_READABLE_TYPES = {"public", "restricted"}
+
 
 def subreddit_status(service: GuardedService, client: RedditClient, name: str) -> str:
     """Describe whether `name` exists and is public."""
@@ -38,9 +41,10 @@ def subreddit_status(service: GuardedService, client: RedditClient, name: str) -
             return f"missing or private (HTTP {rejected.status})"
         raise
     data = about.get("data", {}) if isinstance(about, dict) else {}
-    if about.get("kind") != "t5" or data.get("subreddit_type") != "public":
-        return f"not a public subreddit ({data.get('subreddit_type', 'unknown')})"
-    return f"ok, {data.get('subscribers', 0):,} members"
+    subreddit_type = data.get("subreddit_type", "unknown")
+    if about.get("kind") != "t5" or subreddit_type not in _READABLE_TYPES:
+        return f"not readable ({subreddit_type})"
+    return f"ok ({subreddit_type}), {data.get('subscribers', 0):,} members"
 
 
 def main() -> int:

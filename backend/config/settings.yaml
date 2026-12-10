@@ -28,7 +28,7 @@ reddit:
   # Searched together in one multi-subreddit request per query. Check them
   # with `uv run python -m backend.reddit.verify_subreddits` and remove any
   # that do not exist: one bad name can fail the whole request.
-  subreddits: [bangalore, bengaluru, BangaloreFood, bangalorefoodies]
+  subreddits: [bangalore, bengaluru, bangalorefoodies]
   # Results asked for per query; Reddit returns at most 100 in one page.
   search_results_per_query: 100
   # The broad pass keeps this many threads after merging the queries.
