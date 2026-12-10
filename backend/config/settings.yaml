@@ -84,6 +84,27 @@ collection:
   # What a comment replies to (its thread's title and post), cut to this.
   parent_context_chars: 300
 
+# Stage S6 (cleaning).
+cleaning:
+  # Two texts about one restaurant whose word sets overlap at least this
+  # much (shared words over all words, 0-100) are one text posted twice.
+  near_duplicate_similarity: 90
+  # A text with fewer words than this is too short to carry an opinion.
+  min_words: 4
+  # At most this many mentions per restaurant go on to scoring: the
+  # heaviest `top_by_weight` (upvotes, one author counted once) plus a
+  # random sample of the rest drawn with `sample_seed`, so a rerun keeps
+  # the same ones.
+  mentions_per_restaurant: 40
+  top_by_weight: 30
+  sample_seed: 42
+  # Matches only the AI can settle (one short or everyday word, such as
+  # "idc" for IDC) are asked about this many per call, at most this many
+  # calls per search, most upvoted first. Matches left over stay
+  # excluded as uncertain.
+  resolution_batch_size: 40
+  max_resolution_calls: 3
+
 # Every external call goes through these limits. Usage is counted per call in
 # `usage_unit`; a cap left out (or null) does not apply to that service.
 # `day_resets_in` is the time zone whose midnight starts a new usage day.

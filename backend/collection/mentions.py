@@ -129,7 +129,7 @@ def find_name(text: str, runs: list[tuple[str, ...]]) -> int | None:
 
     None when the text does not name the restaurant.
     """
-    words, starts = _words_with_offsets(text)
+    words, starts = words_with_offsets(text)
     first: int | None = None
     for run in runs:
         for index in range(len(words) - len(run) + 1):
@@ -219,7 +219,7 @@ def _mention(
     )
 
 
-def _words_with_offsets(text: str) -> tuple[list[str], list[int]]:
+def words_with_offsets(text: str) -> tuple[list[str], list[int]]:
     """Split text into the words `name_words` makes, each with its offset.
 
     A token is a run of letters, marks, digits and apostrophes; it is

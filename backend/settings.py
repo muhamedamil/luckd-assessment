@@ -88,6 +88,19 @@ class CollectionSettings:
 
 
 @dataclass(frozen=True)
+class CleaningSettings:
+    """Stage S6 limits; see settings.yaml for what each one means."""
+
+    near_duplicate_similarity: float
+    min_words: int
+    mentions_per_restaurant: int
+    top_by_weight: int
+    sample_seed: int
+    resolution_batch_size: int
+    max_resolution_calls: int
+
+
+@dataclass(frozen=True)
 class Settings:
     """Runtime configuration for the backend."""
 
@@ -108,6 +121,7 @@ class Settings:
     reddit: RedditSettings
     discovery: DiscoverySettings
     collection: CollectionSettings
+    cleaning: CleaningSettings
     # Salt for hashing author handles; None when unset, and a search that
     # reaches S5 then fails with a note saying what to set.
     author_hash_salt: str | None
@@ -149,6 +163,7 @@ def load_settings(database_url: str | None = None) -> Settings:
         reddit=_parse_reddit_settings(config["reddit"]),
         discovery=_parse_discovery_settings(config["discovery"]),
         collection=_parse_collection_settings(config["collection"]),
+        cleaning=_parse_cleaning_settings(config["cleaning"]),
         author_hash_salt=os.environ.get("AUTHOR_HASH_SALT") or None,
     )
 
@@ -250,6 +265,28 @@ def _parse_collection_settings(raw: dict[str, Any]) -> CollectionSettings:
         raise SettingsError(
             f"Invalid collection settings in settings.yaml: {error}"
         ) from error
+
+
+def _parse_cleaning_settings(raw: dict[str, Any]) -> CleaningSettings:
+    try:
+        settings = CleaningSettings(
+            near_duplicate_similarity=float(raw["near_duplicate_similarity"]),
+            **{
+                name: int(raw[name])
+                for name in CleaningSettings.__dataclass_fields__
+                if name != "near_duplicate_similarity"
+            },
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid cleaning settings in settings.yaml: {error}"
+        ) from error
+    if settings.top_by_weight > settings.mentions_per_restaurant:
+        raise SettingsError(
+            "Invalid cleaning settings in settings.yaml: top_by_weight must not "
+            "exceed mentions_per_restaurant"
+        )
+    return settings
 
 
 def _optional_float(value: Any) -> float | None:
