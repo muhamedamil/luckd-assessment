@@ -16,3 +16,7 @@
 - [ ] Seam 2 unit tests: two glowing mentions do not outrank a well-evidenced restaurant; single-platform rule; insufficient sorts last; headline needs two sufficient aspects; AI response checks reject malformed, missing-id and hallucinated-span responses
 - [ ] Seam 1 test: a normal search produces a snapshot with ranked restaurants whose evidence spans are substrings of their mentions
 - [ ] Seam 1 test: hitting the daily AI cap mid-scoring pauses with partial results and completes after the reset
+
+## Comments
+
+**From ticket 07 (2026-12-11):** "Reused" means collected by an earlier search within 7 days, not scored. If that earlier search was cancelled or failed after S5, the restaurant has mentions but no signals, and a later search that reuses it would never score it. Decide reuse for scoring by whether the restaurant's mentions already have signals, not by the S5 reuse flag. The frozen restaurants a search collected itself are those whose `restaurants.last_collected_by_search` is that search.

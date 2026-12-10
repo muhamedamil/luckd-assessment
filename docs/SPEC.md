@@ -189,14 +189,14 @@ All numeric limits live in one settings file.
 | Gemini free tier | 8 requests per minute; 400 requests per day (resets midnight Pacific); on 429 back off 30s, 60s, 120s; on 5xx or a dropped connection retry after 10s, 30s, 60s, each retry counted | Pause the search until the reset |
 | Apify free plan | $0.50 per search; $3.50 total; 5-minute timeout | Skip Instagram for the rest of the search; mark coverage |
 
-- Limiters are token buckets per service. Usage counters persist in the database per service and day. Cache keys are a hash of service, model, prompt version and input for AI calls, and the request signature for Reddit and Apify. Failed calls are never cached. At most 3 concurrent requests within a run.
+- Limiters are token buckets per service. Usage counters persist in the database per service and day. Cache keys are a hash of service, model, prompt version and input for AI calls, and the request signature for Reddit and Apify. Failed calls are never cached. Cached responses are reused indefinitely, except S5's Reddit requests, which count as stale after the 7-day reuse window so a restaurant collected again gets fresh data. At most 3 concurrent requests within a run.
 
 ### Schema (Postgres, JSON columns as `jsonb`)
 
 - `searches`: id, query, normalized query, status, outcome, stage, counts, variations, status note, resume time, queue timestamps, result snapshot, run summary.
 - `search_threads`: which query found which thread for a search.
 - `search_frozen`: the frozen list per search with rank and discovery stats (threads, authors, upvotes); insert-only.
-- `restaurants`: canonical name, aliases, area, cuisine, common-word flag, last collected time, Instagram coverage.
+- `restaurants`: canonical name, aliases, area, cuisine, common-word flag, last collected time and the search that collected it (so a restarted search does not treat its own collection as reused), Instagram coverage.
 - `mentions`: stable id (hash of platform, source id, restaurant and span offset), restaurant, platform, source type, URL, raw and clean text, relevant sentence, parent context, language and script, upvotes, timestamp, salted author hash, flags, exclusion reason, signal, model, prompt version.
 - `restaurant_scores` and `explanations`: latest per-restaurant aggregates and cited explanations, used to build snapshots and partial results.
 - `evaluations`: report payload and timestamp.

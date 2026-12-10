@@ -12,3 +12,10 @@
 - [ ] Counts before and after each step recorded on the search
 - [ ] Evidence panel toggle shows excluded mentions with their reasons
 - [ ] Seam 2 unit tests with fixtures: sarcasm text kept for scoring, mixed Hindi-Kannada-English comment tagged correctly, promo post flagged, duplicate reposts collapsed, deleted content and a bot dropped, cap enforced
+
+## Comments
+
+**From ticket 07 (2026-12-11):** S5 matches each collected text only against the restaurant being collected, so some mentions are attached to the wrong restaurant until entity resolution here sorts them out. Two cases seen with the recorded fixtures:
+
+- A short one-word name matches everyday text: "IDC" turns any "idc" ("I don't care") comment in a fetched thread into a mention.
+- A name inside another restaurant's longer name: "Subko" picks up text about "Ajji House by Subko". S3 already handles this with a longest-match rule (`backend/discovery/mentions.py`); S6 should apply the same rule across the frozen list.
