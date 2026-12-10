@@ -18,12 +18,13 @@ A local web app: a user's search ("best food spots in Indiranagar") starts a bac
 - **Prompts are versioned files.** Change a prompt by adding `name.v2.md`, never by editing `v1`; model and prompt version are stored on every LLM output and are part of its cache key.
 - **Simple over production-grade.** Pick the simplest design that runs correctly end to end and respects the limits.
 - Secrets come from environment variables only; `.env.example` lists them.
+- **Commits are the owner's alone.** Small step-by-step commits with no Claude co-author or "Generated with Claude Code" lines; conventions in `.claude/rules/git.md`.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues and specs live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+The spec is `docs/SPEC.md`; tickets are markdown files under `docs/tickets/`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -31,4 +32,4 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created lazily; until then the PRD glossary (Section 4) is authoritative. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` at the repo root and ADRs in `docs/adr/`. See `docs/agents/domain.md`.
