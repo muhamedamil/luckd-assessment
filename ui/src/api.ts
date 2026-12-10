@@ -51,6 +51,12 @@ export interface ResultSnapshot {
   is_stub?: boolean
 }
 
+/** How many of the broad pass's kept Reddit threads one query found. */
+export interface QueryThreads {
+  query: string
+  threads: number
+}
+
 export interface SearchDetail {
   id: string
   query: string
@@ -70,6 +76,8 @@ export interface SearchDetail {
   run_summary: Record<string, unknown> | null
   /** Rewordings of the question from the first stage; empty until it has run. */
   variations: string[]
+  /** The question and each variation with the threads it found; empty until searched. */
+  threads_per_query: QueryThreads[]
 }
 
 export interface ServiceUsage {

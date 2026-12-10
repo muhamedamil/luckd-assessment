@@ -1,13 +1,13 @@
 import { useState } from 'react'
 
-import { cancelSearch, isActive, retrySearch, type SearchDetail } from '../api'
+import { cancelSearch, isActive, type QueryThreads, retrySearch, type SearchDetail } from '../api'
 import { useNow } from '../hooks'
 import { formatElapsed } from '../results'
 
 const COUNT_LABELS: Record<string, string> = {
   variations: 'question variations',
-  threads_found: 'Reddit threads',
-  comments_found: 'comments read',
+  threads_found: 'Reddit threads collected',
+  comments_found: 'comments collected',
   names_found: 'restaurant names found',
   restaurants_frozen: 'restaurants frozen',
   mentions_collected: 'mentions collected',
@@ -82,7 +82,11 @@ export function ProgressCard({ search, onChanged }: ProgressCardProps) {
         })}
       </ol>
 
-      <VariationsList variations={search.variations} />
+      {search.threads_per_query.length > 0 ? (
+        <ThreadsPerQuery threadsPerQuery={search.threads_per_query} />
+      ) : (
+        <VariationsList variations={search.variations} />
+      )}
 
       <CountsList counts={search.counts} />
 
@@ -161,6 +165,25 @@ function VariationsList({ variations }: { variations: string[] }) {
         {variations.map((variation) => (
           <li key={variation} className="rounded-full border border-line bg-paper px-3 py-1 text-ink">
             {variation}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Each Reddit query with the number of kept threads it found. */
+function ThreadsPerQuery({ threadsPerQuery }: { threadsPerQuery: QueryThreads[] }) {
+  return (
+    <div className="mt-5 text-sm">
+      <p className="text-muted">Searched Reddit for:</p>
+      <ul className="mt-1 flex flex-wrap gap-2">
+        {threadsPerQuery.map(({ query, threads }) => (
+          <li key={query} className="rounded-full border border-line bg-paper px-3 py-1 text-ink">
+            {query}{' '}
+            <span className="text-muted">
+              · {threads} {threads === 1 ? 'thread' : 'threads'}
+            </span>
           </li>
         ))}
       </ul>
