@@ -6,3 +6,5 @@ __pycache__/
 node_modules/
 ui/dist/
 .claude/settings.local.json
+.ruff_cache/
+.pytest_cache/

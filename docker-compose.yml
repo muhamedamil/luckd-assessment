@@ -1,0 +1,18 @@
+# Disposable Postgres for the end-to-end tests only; the app itself uses Supabase.
+# Keep the image major version in step with the Supabase project's Postgres version.
+services:
+  test-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: restaurant_search_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d restaurant_search_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
