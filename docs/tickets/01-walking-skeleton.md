@@ -14,4 +14,4 @@
 - [ ] Worker picks the oldest queued search and runs eight stub stages, recording stage and counts after each; tests drive it one step at a time
 - [ ] UI: sidebar of searches (newest first, status marker), new-search box with example questions, progress card polling every 2 seconds with stage checklist, counts, elapsed time and the fixed free-tier notice
 - [ ] UI: finished search shows the results table with the results filter (name, area, cuisine) and column sorting
-- [ ] Seam 1 harness: fake clock, fake external clients, real Postgres from `TEST_DATABASE_URL`, skipped when unset; one passing test "a search completes with a snapshot"
+- [ ] Seam 1 harness: fake clock, fake external clients, a Docker Compose service running Postgres (major version matching the Supabase project) on port 5433 as the test database (reached via `TEST_DATABASE_URL`, fresh schema per test run, skipped when unset); README documents `docker compose up -d` for tests; one passing test "a search completes with a snapshot"

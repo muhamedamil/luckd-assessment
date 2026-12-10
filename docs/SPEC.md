@@ -228,7 +228,7 @@ All numeric limits live in one settings file.
 ## Testing Decisions
 
 - Good tests exercise external behavior through public interfaces and assert on outcomes a user or caller can observe (status, snapshot contents, scores, exclusion reasons), never on internal call order or private helpers. A test should survive a refactor that keeps behavior the same.
-- **Seam 1, the HTTP API with fake external services.** Tests create a search through the API, drive the worker one step at a time, and read the search back through the API. Reddit, Gemini and Apify clients are replaced by fakes that replay recorded fixtures; time comes from a fake clock. Runs against a real Postgres from `TEST_DATABASE_URL` and is skipped when that is unset. Scenarios:
+- **Seam 1, the HTTP API with fake external services.** Tests create a search through the API, drive the worker one step at a time, and read the search back through the API. Reddit, Gemini and Apify clients are replaced by fakes that replay recorded fixtures; time comes from a fake clock. Runs against a disposable Postgres container started with Docker Compose (port 5433, image major version pinned to match the Supabase project, checked in its dashboard), reached through `TEST_DATABASE_URL`; each test run starts from an empty schema, and these tests are skipped when the variable is unset. The test database never touches Supabase. Scenarios:
   - a normal search produces a snapshot with ranked restaurants, citations that resolve, and evidence spans that are substrings of their mentions;
   - an out-of-scope question completes with zero Reddit calls;
   - too little discussion completes as `not_enough_discussion`;
