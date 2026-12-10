@@ -29,6 +29,8 @@ class FrozenRestaurant:
     threads: int
     authors: int
     upvotes: int
+    # `full`, `partial` or `none`, from the restaurant's latest collection.
+    instagram_coverage: str
 
 
 class FrozenListRepository:
@@ -79,7 +81,7 @@ class FrozenListRepository:
         with self._pool.connection() as conn:
             rows = conn.execute(
                 "select f.rank, f.restaurant_id, r.name, r.area, f.thread_count,"
-                " f.author_count, f.upvotes from search_frozen f"
+                " f.author_count, f.upvotes, r.instagram_coverage from search_frozen f"
                 " join restaurants r on r.id = f.restaurant_id"
                 " where f.search_id = %s order by f.rank",
                 (search_id,),

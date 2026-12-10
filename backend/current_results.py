@@ -15,9 +15,6 @@ from backend.restaurant_scores import RestaurantScoreRepository
 from backend.scoring.results import RestaurantToRank, ranked_results
 from backend.settings import ScoringSettings
 
-# Instagram collection (ticket 11) is not built, so no restaurant has any.
-NO_INSTAGRAM = "none"
-
 
 @dataclass(frozen=True)
 class CurrentResults:
@@ -49,7 +46,7 @@ def current_results(
             name=entry.name,
             area=entry.area,
             mention_count=kept.get(entry.restaurant_id, 0),
-            instagram_coverage=NO_INSTAGRAM,
+            instagram_coverage=entry.instagram_coverage,
             stats=totals[entry.restaurant_id],
             summary=summaries.get(entry.restaurant_id),
             explanation=explanations.get(entry.restaurant_id),

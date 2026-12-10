@@ -135,6 +135,55 @@ class MentionRepository:
                 (collected_at, search_id, common_word, restaurant_id),
             )
 
+    def save_instagram(
+        self,
+        mentions: dict[UUID, list[CollectedMention]],
+        coverage: dict[UUID, str],
+        collected_at: datetime,
+    ) -> None:
+        """Store caption mentions and each restaurant's coverage, atomically.
+
+        A mention already stored (same id) is kept as it was.
+        """
+        with (
+            self._pool.connection() as conn,
+            conn.transaction(),
+            conn.cursor() as cur,
+        ):
+            rows = [
+                (
+                    mention.id,
+                    mention.restaurant_id,
+                    mention.platform,
+                    mention.source_type,
+                    mention.source_id,
+                    mention.url,
+                    mention.raw_text,
+                    mention.relevant_sentence,
+                    mention.parent_context,
+                    mention.upvotes,
+                    mention.posted_at,
+                    mention.author_hash,
+                    Jsonb(mention.flags),
+                    collected_at,
+                )
+                for restaurant_mentions in mentions.values()
+                for mention in restaurant_mentions
+            ]
+            if rows:
+                cur.executemany(
+                    "insert into mentions (id, restaurant_id, platform, source_type,"
+                    " source_id, url, raw_text, relevant_sentence, parent_context,"
+                    " upvotes, posted_at, author_hash, flags, collected_at)"
+                    " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
+                    " %s) on conflict (id) do nothing",
+                    rows,
+                )
+            cur.executemany(
+                "update restaurants set instagram_coverage = %s where id = %s",
+                [(level, restaurant_id) for restaurant_id, level in coverage.items()],
+            )
+
     def restaurants_with_uncleaned_mentions(
         self, restaurant_ids: list[UUID]
     ) -> set[UUID]:
