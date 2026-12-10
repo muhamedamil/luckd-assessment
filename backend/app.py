@@ -13,8 +13,11 @@ from backend.api_models import (
     CreateSearchResponse,
     SearchDetail,
     SearchSummary,
+    ServiceUsageResponse,
     StageDescription,
+    StatusResponse,
 )
+from backend.core.budget import BudgetLedger
 from backend.core.clock import Clock, SystemClock
 from backend.core.db import apply_migrations, open_pool
 from backend.core.guarded_calls import build_guarded_services
@@ -22,6 +25,7 @@ from backend.pipeline import Stage, stage_descriptions
 from backend.searches import Search, SearchRepository
 from backend.settings import Settings, load_settings
 from backend.stages import default_stages
+from backend.status import latest_prompt_versions, summarize_usage
 from backend.worker import Worker
 
 logger = logging.getLogger(__name__)
@@ -55,6 +59,8 @@ def create_app(
             paused_check_seconds=resolved_settings.paused_check_seconds,
         )
         app.state.searches = searches
+        app.state.budget = BudgetLedger(pool, resolved_clock)
+        app.state.settings = resolved_settings
         app.state.worker = worker
         app.state.clock = resolved_clock
         app.state.stages = resolved_stages
@@ -116,6 +122,24 @@ def get_search(search_id: UUID, request: Request) -> SearchDetail:
     if search is None:
         raise HTTPException(status_code=404, detail="Search not found.")
     return _to_detail(search, request.app.state.stages)
+
+
+@router.get("/status", response_model=StatusResponse)
+def get_status(request: Request) -> StatusResponse:
+    """Return today's usage against each cap, the model and prompt versions."""
+    settings: Settings = request.app.state.settings
+    budget: BudgetLedger = request.app.state.budget
+    now = request.app.state.clock.now()
+    return StatusResponse(
+        services=[
+            ServiceUsageResponse(
+                **vars(summarize_usage(limits, budget.usage(limits), now))
+            )
+            for limits in settings.services.values()
+        ],
+        model=settings.ai_model,
+        prompt_versions=latest_prompt_versions(),
+    )
 
 
 def _to_detail(search: Search, stages: list[Stage]) -> SearchDetail:

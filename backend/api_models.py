@@ -64,3 +64,23 @@ class SearchDetail(BaseModel):
     finished_at: datetime | None
     result_snapshot: dict[str, Any] | None
     run_summary: dict[str, Any] | None
+
+
+class ServiceUsageResponse(BaseModel):
+    """One service's usage against its cap, for the sidebar footer."""
+
+    service: str
+    label: str
+    usage_unit: str
+    used: float
+    cap: float | None
+    period: str
+    resets_at: datetime | None
+
+
+class StatusResponse(BaseModel):
+    """Today's usage per service plus the AI model and prompt versions."""
+
+    services: list[ServiceUsageResponse]
+    model: str
+    prompt_versions: dict[str, str]
