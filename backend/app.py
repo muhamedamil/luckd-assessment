@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response, status
 
+from backend.ai.gemini import AiClient, GeminiClient
 from backend.ai.prompts import latest_prompt_versions
 from backend.api_models import (
     CreateSearchRequest,
@@ -39,6 +40,7 @@ def create_app(
     clock: Clock | None = None,
     stages: list[Stage] | None = None,
     start_worker: bool = True,
+    ai_client: AiClient | None = None,
 ) -> FastAPI:
     """Build the app; tests pass fakes and drive the worker themselves."""
     resolved_clock = clock or SystemClock()
@@ -46,7 +48,10 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         resolved_settings = settings or load_settings()
-        resolved_stages = stages or default_stages(resolved_settings.stub_stage_seconds)
+        resolved_stages = stages or default_stages(
+            ai_client or _gemini_client(resolved_settings),
+            resolved_settings.stub_stage_seconds,
+        )
         pool = open_pool(resolved_settings)
         apply_migrations(pool)
         searches = SearchRepository(pool)
@@ -192,6 +197,15 @@ def get_status(request: Request) -> StatusResponse:
     )
 
 
+def _gemini_client(settings: Settings) -> GeminiClient:
+    gemini_limits = settings.services["gemini"]
+    return GeminiClient(
+        api_key=settings.gemini_api_key,
+        model=settings.ai_model,
+        timeout_seconds=gemini_limits.timeout_seconds or 60,
+    )
+
+
 def _get_or_404(searches: SearchRepository, search_id: UUID) -> Search:
     search = searches.get(search_id)
     if search is None:
@@ -218,4 +232,5 @@ def _to_detail(search: Search, request: Request) -> SearchDetail:
         finished_at=search.finished_at,
         result_snapshot=search.result_snapshot,
         run_summary=search.run_summary,
+        variations=(search.variations or {}).get("queries", []),
     )

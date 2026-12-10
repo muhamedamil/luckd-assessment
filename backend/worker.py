@@ -10,6 +10,7 @@ import psycopg
 
 from backend.core.budget import BudgetExceededError
 from backend.core.clock import Clock
+from backend.core.errors import UserFacingError
 from backend.core.guarded_calls import GuardedService
 from backend.pipeline import SearchCancelledError, Stage, StageContext
 from backend.searches import Search, SearchRepository
@@ -124,6 +125,19 @@ class Worker:
         except BudgetExceededError as exceeded:
             self._stop_at_cap(search, stage, exceeded)
             return
+        except UserFacingError as failure:
+            logger.warning(
+                "search=%s stage=%s failed: %s (%s)",
+                search.id,
+                stage.key,
+                type(failure).__name__,
+                failure.detail,
+            )
+            if not self._searches.mark_failed(
+                search.id, failure.note, self._clock.now()
+            ):
+                _log_cancelled_meanwhile(search, stage)
+            return
         except Exception:
             # Translate any stage bug or unexpected error into a failed search
             # with a plain note; the details stay in the log only.
@@ -146,7 +160,9 @@ class Worker:
 
         is_last_stage = stages_completed == len(self._stages)
         if result.outcome is None and not is_last_stage:
-            self._searches.record_stage(search.id, stages_completed, counts)
+            self._searches.record_stage(
+                search.id, stages_completed, counts, result.variations
+            )
             return
 
         outcome = result.outcome or "results"
@@ -158,6 +174,8 @@ class Worker:
             finished_at=self._clock.now(),
             result_snapshot=result.result_snapshot,
             run_summary=None,
+            note=result.note,
+            variations=result.variations,
         )
         if not completed:
             _log_cancelled_meanwhile(search, stage)

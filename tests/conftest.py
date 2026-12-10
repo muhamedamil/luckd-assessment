@@ -20,6 +20,7 @@ from backend.pipeline import Stage
 from backend.settings import Settings, load_settings
 from backend.worker import Worker
 from tests.fakes import FakeClock
+from tests.gemini_fixtures import FakeGeminiClient
 
 load_dotenv()
 
@@ -46,11 +47,15 @@ def test_database_url() -> str:
 
 @dataclass
 class Harness:
-    """What an API-level test drives: the HTTP client, the worker and time."""
+    """What an API-level test drives: the HTTP client, the worker and time.
+
+    `ai` is the fake Gemini behind the real stages.
+    """
 
     client: TestClient
     worker: Worker
     clock: FakeClock
+    ai: FakeGeminiClient
 
 
 _TABLES_TO_EMPTY = ("searches", "budget_usage", "api_cache")
@@ -74,9 +79,10 @@ def empty_database(test_database_url: str) -> str:
 def start_app(empty_database: str) -> StartApp:
     """Start the app on demand; starting it twice simulates a restart.
 
-    Pass `stages` to replace the pipeline, `settings` to change caps, and
-    `clock` to share time across restarts. The database is not emptied
-    between starts within one test.
+    Pass `stages` to replace the pipeline, `settings` to change caps,
+    `clock` to share time across restarts and `ai` to choose what the fake
+    Gemini answers (an in-scope question by default). The database is not
+    emptied between starts within one test.
     """
 
     @contextmanager
@@ -84,16 +90,24 @@ def start_app(empty_database: str) -> StartApp:
         clock: FakeClock | None = None,
         stages: list[Stage] | None = None,
         settings: Settings | None = None,
+        ai: FakeGeminiClient | None = None,
     ) -> Iterator[Harness]:
         resolved_clock = clock or FakeClock()
+        resolved_ai = ai or FakeGeminiClient("check_in_scope")
         app = create_app(
             settings=settings or _instant_stub_settings(empty_database),
             clock=resolved_clock,
             stages=stages,
             start_worker=False,
+            ai_client=resolved_ai,
         )
         with TestClient(app) as client:
-            yield Harness(client=client, worker=app.state.worker, clock=resolved_clock)
+            yield Harness(
+                client=client,
+                worker=app.state.worker,
+                clock=resolved_clock,
+                ai=resolved_ai,
+            )
 
     return start
 

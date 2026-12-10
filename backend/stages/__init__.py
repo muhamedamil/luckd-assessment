@@ -1,12 +1,15 @@
 """Run stages. Each stage is replaced by its real implementation ticket by ticket."""
 
+from backend.ai.gemini import AiClient
 from backend.pipeline import Stage, StageContext, StageFunction, StageResult
 from backend.stages import stubs
+from backend.stages.check_and_expand import check_and_expand_stage
 
 
-def default_stages(stub_stage_seconds: float = 0) -> list[Stage]:
+def default_stages(ai_client: AiClient, stub_stage_seconds: float = 0) -> list[Stage]:
     """Return the eight stages of a run in execution order.
 
+    Real stages make their AI calls through `ai_client`.
     `stub_stage_seconds` makes each placeholder stage wait that long, so a
     run can be watched by hand; it has no effect on real stages.
     """
@@ -15,7 +18,9 @@ def default_stages(stub_stage_seconds: float = 0) -> list[Stage]:
         return _delayed(run, stub_stage_seconds)
 
     return [
-        Stage("check", "Check and expand the question", stub(stubs.check_and_expand)),
+        Stage(
+            "check", "Check and expand the question", check_and_expand_stage(ai_client)
+        ),
         Stage("broad_pass", "Search Reddit for discussion", stub(stubs.broad_pass)),
         Stage("extract", "Find restaurant names", stub(stubs.extract_names)),
         Stage("freeze", "Freeze the most discussed restaurants", stub(stubs.freeze)),

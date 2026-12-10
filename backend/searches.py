@@ -20,7 +20,7 @@ CANCELLED_NOTE = "You cancelled this search. Anything it collected before that i
 _SEARCH_COLUMNS = (
     "id, query, normalized_query, status, outcome, stages_completed, counts,"
     " status_note, resume_at, created_at, queue_seq, started_at, finished_at,"
-    " result_snapshot, run_summary"
+    " result_snapshot, run_summary, variations"
 )
 
 
@@ -44,6 +44,8 @@ class Search:
     finished_at: datetime | None
     result_snapshot: dict[str, Any] | None
     run_summary: dict[str, Any] | None
+    # Query variations from stage S1 with the model and prompt version.
+    variations: dict[str, Any] | None
 
 
 def normalize_query(query: str) -> str:
@@ -138,12 +140,21 @@ class SearchRepository:
         )
 
     def record_stage(
-        self, search_id: UUID, stages_completed: int, counts: dict[str, Any]
+        self,
+        search_id: UUID,
+        stages_completed: int,
+        counts: dict[str, Any],
+        variations: dict[str, Any] | None = None,
     ) -> None:
-        """Persist progress after a stage so a restart resumes from here."""
+        """Persist progress after a stage so a restart resumes from here.
+
+        `variations` is saved in the same statement when the stage produced
+        them, so a resumed run never sees the stage done without them.
+        """
         self._execute(
-            "update searches set stages_completed = %s, counts = %s where id = %s",
-            (stages_completed, Jsonb(counts), search_id),
+            "update searches set stages_completed = %s, counts = %s,"
+            " variations = coalesce(%s, variations) where id = %s",
+            (stages_completed, Jsonb(counts), _jsonb_or_none(variations), search_id),
         )
 
     def record_counts(self, search_id: UUID, counts: dict[str, Any]) -> None:
@@ -192,25 +203,31 @@ class SearchRepository:
         finished_at: datetime,
         result_snapshot: dict[str, Any] | None,
         run_summary: dict[str, Any] | None,
+        note: str | None = None,
+        variations: dict[str, Any] | None = None,
     ) -> bool:
         """Record the final stage and finish the search in one update.
 
         Doing both in a single statement means a crash can never leave a
-        search running with no stages left to run. Returns False if the
-        search was no longer running (cancelled).
+        search running with no stages left to run. `note` is shown with
+        the outcome (the polite reply to an out-of-scope question).
+        Returns False if the search was no longer running (cancelled).
         """
         return self._execute(
             "update searches set status = 'completed', stages_completed = %s,"
             " counts = %s, outcome = %s, finished_at = %s, result_snapshot = %s,"
-            " run_summary = %s, status_note = null"
+            " run_summary = %s, status_note = %s,"
+            " variations = coalesce(%s, variations)"
             " where id = %s and status = 'running'",
             (
                 stages_completed,
                 Jsonb(counts),
                 outcome,
                 finished_at,
-                Jsonb(result_snapshot) if result_snapshot is not None else None,
-                Jsonb(run_summary) if run_summary is not None else None,
+                _jsonb_or_none(result_snapshot),
+                _jsonb_or_none(run_summary),
+                note,
+                _jsonb_or_none(variations),
                 search_id,
             ),
         )
@@ -272,3 +289,7 @@ class SearchRepository:
         """Run one statement; return whether it changed any row."""
         with self._pool.connection() as conn:
             return conn.execute(sql, params).rowcount > 0
+
+
+def _jsonb_or_none(value: dict[str, Any] | None) -> Jsonb | None:
+    return Jsonb(value) if value is not None else None

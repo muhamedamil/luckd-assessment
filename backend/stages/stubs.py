@@ -17,11 +17,6 @@ _STUB_RESTAURANTS = [
 ]
 
 
-def check_and_expand(context: StageContext) -> StageResult:
-    """Pretend to validate the question and produce two variations."""
-    return StageResult(counts={"variations": 2})
-
-
 def broad_pass(context: StageContext) -> StageResult:
     """Pretend to sweep Reddit for threads."""
     return StageResult(counts={"threads_found": 60, "comments_found": 1840})

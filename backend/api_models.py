@@ -66,6 +66,8 @@ class SearchDetail(BaseModel):
     finished_at: datetime | None
     result_snapshot: dict[str, Any] | None
     run_summary: dict[str, Any] | None
+    # Rewordings of the question from stage S1; empty until it has run.
+    variations: list[str]
 
 
 class ServiceUsageResponse(BaseModel):
