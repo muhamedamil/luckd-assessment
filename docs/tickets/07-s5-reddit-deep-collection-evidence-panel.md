@@ -4,12 +4,12 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Restaurants collected within the last 7 days are reused: no Reddit calls, existing mentions used
-- [ ] Per restaurant: quoted-name search (at most 2 requests including one alias), food qualifier added for one-word or common-word names, up to 10 threads fetched
-- [ ] Mentions created by alias match with a stable mention id, relevant sentence, truncated parent context and salted author hash (never the raw handle)
-- [ ] Restaurant evidence endpoint returns mentions for a restaurant within a search
-- [ ] Evidence panel opens from the results table; keyboard accessible
-- [ ] Progress card shows mentions collected and restaurants reused
-- [ ] Seam 1 test: a restaurant collected by an earlier search is reused without new Reddit calls
+- [x] Restaurants collected within the last 7 days are reused: no Reddit calls, existing mentions used
+- [x] Per restaurant: quoted-name search (at most 2 requests including one alias), food qualifier added for one-word or common-word names, up to 10 threads fetched
+- [x] Mentions created by alias match with a stable mention id, relevant sentence, truncated parent context and salted author hash (never the raw handle)
+- [x] Restaurant evidence endpoint returns mentions for a restaurant within a search
+- [x] Evidence panel opens from the results table; keyboard accessible
+- [x] Progress card shows mentions collected and restaurants reused
+- [x] Seam 1 test: a restaurant collected by an earlier search is reused without new Reddit calls
