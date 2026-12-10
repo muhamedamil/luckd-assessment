@@ -1,0 +1,15 @@
+# All tunable numbers live here. Secrets never do: they come from the environment.
+
+server:
+  # Loopback only: the app is local-only so nobody else can spend the quotas.
+  host: 127.0.0.1
+  port: 8000
+
+database:
+  # Small pool: the Supabase session pooler limits client connections on the free plan.
+  pool_min_size: 1
+  pool_max_size: 5
+
+worker:
+  # How long the worker sleeps when there is nothing to do.
+  idle_poll_seconds: 1.0
