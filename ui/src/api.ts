@@ -283,6 +283,41 @@ export interface ServiceStatus {
   prompt_versions: Record<string, string>
 }
 
+export type EvaluationStatus = 'queued' | 'running' | 'paused' | 'completed' | 'failed'
+
+/** One number of the evaluation report and the sentence explaining it. */
+export interface EvaluationRow {
+  group: string
+  label: string
+  /** null when there was not enough data to measure it. */
+  value: number | null
+  unit: 'correlation' | 'share' | 'tau'
+  detail: string
+  sentence: string
+}
+
+export interface EvaluationReport {
+  model: string
+  prompt_version: string
+  restaurants: number
+  mentions: number
+  seed: number
+  rows: EvaluationRow[]
+}
+
+export interface Evaluation {
+  id: string
+  status: EvaluationStatus
+  /** Searches ahead of it; set only while it is queued. */
+  queue_position: number | null
+  status_note: string | null
+  resume_at: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  report: EvaluationReport | null
+}
+
 export class ApiError extends Error {}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -350,6 +385,16 @@ export function runSearchAgain(searchId: string): Promise<{ search_id: string; r
 /** Same normalization as the backend: lowercase, trimmed, inner whitespace collapsed. */
 export function normalizeQuery(query: string): string {
   return query.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+/** Queue an evaluation, or get the one already waiting or running. */
+export function startEvaluation(): Promise<Evaluation> {
+  return requestJson('/api/evaluations', { method: 'POST' })
+}
+
+/** The most recent evaluation; null if none has ever been run. */
+export function getLatestEvaluation(): Promise<Evaluation | null> {
+  return requestJson('/api/evaluations/latest')
 }
 
 export function listSearches(): Promise<SearchSummary[]> {

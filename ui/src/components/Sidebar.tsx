@@ -16,9 +16,19 @@ interface SidebarProps {
   error: string | null
   onNewSearch: () => void
   onSelect: (id: string) => void
+  evaluationOpen: boolean
+  onOpenEvaluation: () => void
 }
 
-export function Sidebar({ searches, selectedId, error, onNewSearch, onSelect }: SidebarProps) {
+export function Sidebar({
+  searches,
+  selectedId,
+  error,
+  onNewSearch,
+  onSelect,
+  evaluationOpen,
+  onOpenEvaluation,
+}: SidebarProps) {
   return (
     <aside className="flex w-72 shrink-0 flex-col border-r border-line bg-sidebar" aria-label="Searches">
       <div className="p-4">
@@ -56,6 +66,19 @@ export function Sidebar({ searches, selectedId, error, onNewSearch, onSelect }: 
         </ul>
       </nav>
 
+      <div className="border-t border-line px-2 py-2">
+        <button
+          type="button"
+          onClick={onOpenEvaluation}
+          aria-current={evaluationOpen ? 'page' : undefined}
+          className={`w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-paper focus:outline-2 focus:outline-accent ${
+            evaluationOpen ? 'bg-paper font-medium' : ''
+          }`}
+        >
+          Run evaluation
+          <span className="mt-0.5 block text-xs text-muted">How reliable are the scores?</span>
+        </button>
+      </div>
       <UsageFooter />
     </aside>
   )

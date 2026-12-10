@@ -2,13 +2,15 @@ import { useState } from 'react'
 
 import { isActive } from './api'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { EvaluationView } from './components/EvaluationView'
 import { NewSearch } from './components/NewSearch'
 import { SearchView } from './components/SearchView'
 import { Sidebar } from './components/Sidebar'
-import { useSearchList, useSelectedSearchId } from './hooks'
+import { useEvaluationRoute, useSearchList, useSelectedSearchId } from './hooks'
 
 export default function App() {
   const [selectedId, select] = useSelectedSearchId()
+  const [evaluationOpen, openEvaluation] = useEvaluationRoute()
   const { searches, refresh, error } = useSearchList()
   // The search last reopened for an identical question, to show its age note.
   const [reusedId, setReusedId] = useState<string | null>(null)
@@ -21,10 +23,14 @@ export default function App() {
         error={error}
         onNewSearch={() => select(null)}
         onSelect={select}
+        evaluationOpen={evaluationOpen}
+        onOpenEvaluation={openEvaluation}
       />
       <main className="flex-1 overflow-y-auto">
-        <ErrorBoundary key={selectedId ?? 'new-search'}>
-          {selectedId ? (
+        <ErrorBoundary key={evaluationOpen ? 'evaluation' : (selectedId ?? 'new-search')}>
+          {evaluationOpen ? (
+            <EvaluationView />
+          ) : selectedId ? (
             <SearchView
               key={selectedId}
               searchId={selectedId}

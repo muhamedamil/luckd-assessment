@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import {
+  type Evaluation,
+  getLatestEvaluation,
   getRestaurantEvidence,
   getSearch,
   getStatus,
   isActive,
   listSearches,
+  startEvaluation,
   type RestaurantEvidence,
   type SearchDetail,
   type SearchSummary,
@@ -34,6 +37,74 @@ export function useSelectedSearchId(): [string | null, (id: string | null) => vo
   }, [])
 
   return [searchId, select]
+}
+
+const EVALUATION_HASH = '#/evaluation'
+
+/** Whether the evaluation page is open (in the URL hash), and a way to open it. */
+export function useEvaluationRoute(): [boolean, () => void] {
+  const [open, setOpen] = useState(() => window.location.hash === EVALUATION_HASH)
+
+  useEffect(() => {
+    const onHashChange = () => setOpen(window.location.hash === EVALUATION_HASH)
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  const openEvaluation = useCallback(() => {
+    window.location.hash = EVALUATION_HASH.slice(1)
+  }, [])
+
+  return [open, openEvaluation]
+}
+
+/** The latest evaluation, polled while it is queued, running or paused. */
+export function useLatestEvaluation(): {
+  evaluation: Evaluation | null | undefined
+  error: string | null
+  start: () => Promise<void>
+} {
+  // undefined while loading; null when none has ever been run.
+  const [evaluation, setEvaluation] = useState<Evaluation | null | undefined>(undefined)
+  const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    let timer: number | undefined
+    const load = async () => {
+      try {
+        const latest = await getLatestEvaluation()
+        if (cancelled) return
+        setEvaluation(latest)
+        setError(null)
+        if (latest && isActive(latest.status)) {
+          timer = window.setTimeout(load, POLL_INTERVAL_MS)
+        }
+      } catch (caught) {
+        if (cancelled) return
+        setError(caught instanceof Error ? caught.message : 'Could not load the evaluation.')
+        timer = window.setTimeout(load, POLL_INTERVAL_MS * 2)
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [version])
+
+  const start = useCallback(async () => {
+    try {
+      setEvaluation(await startEvaluation())
+      setError(null)
+      setVersion((value) => value + 1)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not start the evaluation.')
+    }
+  }, [])
+
+  return { evaluation, error, start }
 }
 
 /** Sidebar list; keeps polling while any search is still in progress. */
