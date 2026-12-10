@@ -94,6 +94,15 @@ class RestaurantScoreRepository:
             ).fetchall()
         return {row[0]: row[1] for row in rows}
 
+    def scored_restaurants(self) -> dict[UUID, str]:
+        """Return every restaurant scored so far, by id, with its name."""
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                "select r.id, r.name from restaurant_scores s"
+                " join restaurants r on r.id = s.restaurant_id"
+            ).fetchall()
+        return {row[0]: row[1] for row in rows}
+
     def current(self, restaurant_ids: list[UUID]) -> dict[UUID, AspectTotals]:
         """Return the totals that are up to date with each restaurant.
 

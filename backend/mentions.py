@@ -415,6 +415,27 @@ class MentionRepository:
             )
         return scored
 
+    def scored_texts(
+        self, restaurant_ids: list[UUID], prompt_version: str
+    ) -> list[tuple[MentionToScore, Signal]]:
+        """Return kept mentions `prompt_version` read, as sent and as read.
+
+        For reading them again and comparing the two readings.
+        """
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                "select m.id, r.name, m.clean_text, m.parent_context, m.signal"
+                " from mentions m join restaurants r on r.id = m.restaurant_id"
+                f" where m.restaurant_id = any(%s) and {_KEPT}"
+                " and m.signal is not null and m.prompt_version = %s"
+                " order by m.id",
+                (restaurant_ids, prompt_version),
+            ).fetchall()
+        return [
+            (MentionToScore(row[0], row[1], row[2], row[3]), Signal.from_json(row[4]))
+            for row in rows
+        ]
+
     def kept_counts(self, restaurant_ids: list[UUID]) -> dict[UUID, int]:
         """Return how many kept mentions each restaurant has."""
         with self._pool.connection() as conn:

@@ -34,6 +34,7 @@ def ask_checked(
     payload: Any,
     check: Callable[[Any], T],
     attempt: int = 1,
+    fresh_for: UUID | None = None,
 ) -> AiOutput[T]:
     """Ask the AI about `payload` and return the answer once `check` accepts it.
 
@@ -45,6 +46,10 @@ def ask_checked(
     `attempt` above 1 asks afresh about a payload whose cached answer
     was usable but incomplete (some items unanswered): it is part of the
     cache key only then, so first attempts keep their existing keys.
+
+    `fresh_for` names a run (the evaluation) that wants its own answer
+    rather than the cached one: it joins the cache key, so the AI is
+    asked again once for that run, and asked no more if the run resumes.
     """
     user_input = json.dumps(payload, ensure_ascii=False)
 
@@ -56,6 +61,8 @@ def ask_checked(
     signature = ai_signature(client.model, prompt.version, payload)
     if attempt > 1:
         signature["attempt"] = attempt
+    if fresh_for is not None:
+        signature["fresh_for"] = str(fresh_for)
     answer = gemini.call(search_id, signature, ask_and_check)
     return AiOutput(
         value=check(answer), model=client.model, prompt_version=prompt.version
