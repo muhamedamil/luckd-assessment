@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { getSearch, isActive, listSearches, type SearchDetail, type SearchSummary } from './api'
+import {
+  getSearch,
+  getStatus,
+  isActive,
+  listSearches,
+  type SearchDetail,
+  type SearchSummary,
+  type ServiceStatus,
+} from './api'
 
 const POLL_INTERVAL_MS = 2000
+const STATUS_POLL_INTERVAL_MS = 10000
 
 /** The selected search id lives in the URL hash so a reload reopens it. */
 export function useSelectedSearchId(): [string | null, (id: string | null) => void] {
@@ -102,4 +111,29 @@ export function useNow(enabled: boolean): number {
     return () => window.clearInterval(timer)
   }, [enabled])
   return now
+}
+
+/** Service usage for the sidebar footer, refreshed every 10 seconds. */
+export function useServiceStatus(): ServiceStatus | null {
+  const [status, setStatus] = useState<ServiceStatus | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      try {
+        const latest = await getStatus()
+        if (!cancelled) setStatus(latest)
+      } catch {
+        // The sidebar already reports an unreachable backend; keep the last value.
+      }
+    }
+    void load()
+    const timer = window.setInterval(load, STATUS_POLL_INTERVAL_MS)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  return status
 }

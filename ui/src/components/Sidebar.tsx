@@ -1,4 +1,5 @@
 import type { SearchStatus, SearchSummary } from '../api'
+import { UsageFooter } from './UsageFooter'
 
 const STATUS_LABELS: Record<SearchStatus, string> = {
   queued: 'Queued',
@@ -55,9 +56,7 @@ export function Sidebar({ searches, selectedId, error, onNewSearch, onSelect }: 
         </ul>
       </nav>
 
-      <footer className="border-t border-line p-4 text-xs text-muted">
-        Runs locally on free API tiers.
-      </footer>
+      <UsageFooter />
     </aside>
   )
 }

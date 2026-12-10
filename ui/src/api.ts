@@ -68,6 +68,22 @@ export interface SearchDetail {
   run_summary: Record<string, unknown> | null
 }
 
+export interface ServiceUsage {
+  service: string
+  label: string
+  usage_unit: 'requests' | 'usd' | string
+  used: number
+  cap: number | null
+  period: 'today' | 'total'
+  resets_at: string | null
+}
+
+export interface ServiceStatus {
+  services: ServiceUsage[]
+  model: string
+  prompt_versions: Record<string, string>
+}
+
 export class ApiError extends Error {}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -104,6 +120,10 @@ export function listSearches(): Promise<SearchSummary[]> {
 
 export function getSearch(searchId: string): Promise<SearchDetail> {
   return requestJson(`/api/searches/${encodeURIComponent(searchId)}`)
+}
+
+export function getStatus(): Promise<ServiceStatus> {
+  return requestJson('/api/status')
 }
 
 export function isActive(status: SearchStatus): boolean {

@@ -37,6 +37,9 @@ export function ProgressCard({ search }: { search: SearchDetail }) {
       {search.status_note && (
         <p role="status" className="mt-3 rounded-lg bg-accent-soft px-3 py-2 text-sm text-ink">
           {search.status_note}
+          {search.status === 'paused' && search.resume_at && (
+            <> Expected to resume around {formatLocalTime(search.resume_at)}.</>
+          )}
         </p>
       )}
 
@@ -107,4 +110,12 @@ function headingFor(search: SearchDetail): string {
     default:
       return 'Finished'
   }
+}
+
+function formatLocalTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    weekday: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
 }
