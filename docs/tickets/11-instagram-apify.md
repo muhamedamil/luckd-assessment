@@ -13,3 +13,7 @@
 - [ ] Coverage set to full, partial or none per restaurant; chip shown in results; platform filter in the panel
 - [ ] Seam 1 test: Instagram failure finishes the search with coverage `none`
 - [ ] Seam 2 unit test: out-of-city Instagram post excluded
+
+## Comments
+
+**From ticket 08 (2026-12-11):** S6 already has the Instagram rules, but they read fields only this ticket can supply. Store them in each Instagram mention's `flags`: `location` (the post's tagged place, as text) for the `not_bengaluru` exclusion, and `sponsored: true` when the scraper marks a paid partnership, for the promo flag. Without them both rules silently never fire. Also run the post owner's raw username through `author_flags` (`backend/cleaning/rules.py`) before hashing it, so a restaurant's own account and bots are caught the same way as on Reddit.
