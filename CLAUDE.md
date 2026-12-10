@@ -1,13 +1,13 @@
-# Bengaluru Restaurant Sentiment Chat
+# Bengaluru Restaurant Search
 
-A chat app: a user's question ("best food spots in Indiranagar") starts a background pipeline run that searches Reddit and Instagram, freezes a restaurant list, scores each restaurant on quality, taste and value, and replies in the chat with evidence-backed results. Luckd take-home assessment, 6-8 hours of effort.
+A local web app: a user's search ("best food spots in Indiranagar") starts a background run that searches Reddit and Instagram, freezes a restaurant list, scores each restaurant on quality, taste and value, and stores an evidence-backed result snapshot. Luckd take-home assessment, 6-8 hours of effort.
 
-**Read [docs/PRD.md](docs/PRD.md) before any design or implementation decision.** It is the source of truth for stages, scoring math, caps, the data model and the slice plan (`S-xx`). Use its glossary terms exactly (run, frozen list, mention, evidence span, n_eff). When code and PRD disagree, surface the conflict to the user before changing either.
+**Read [docs/SPEC.md](docs/SPEC.md) before any design or implementation decision.** It is the source of truth for the lifecycle, stages, scoring math, caps, schema, API and test seams; [docs/PRD.md](docs/PRD.md) is background. Use the vocabulary in [GLOSSARY.md](GLOSSARY.md) exactly. When code and spec disagree, surface the conflict to the user before changing either.
 
 ## Stack
 
-- `backend/`: Python 3.11+, FastAPI, one worker thread running one run at a time.
-- `ui/`: React + Vite + TypeScript, Claude-style chat layout.
+- `backend/`: Python 3.11+ (uv, ruff), FastAPI bound to localhost, one worker thread running one search at a time from a FIFO queue.
+- `ui/`: React + Vite + TypeScript + Tailwind, Claude-style layout (search sidebar, new-search box, results, evidence panel).
 - Database: Supabase Postgres through `psycopg` 3, raw SQL, schema in `backend/migrations/`. Connect with the **session pooler** URL (port 5432) from `DATABASE_URL`: the direct host is IPv6-only on the free plan, and transaction mode (6543) breaks prepared statements.
 
 ## Invariants

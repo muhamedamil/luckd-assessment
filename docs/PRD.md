@@ -1,6 +1,6 @@
 # Bengaluru Restaurant Sentiment Pipeline: PRD and Build Plan
 
-> Status: v2. Architecture frozen (chat-driven runs with a per-run frozen list). Ready for spec and tickets.
+> Status: v2, background document. Decisions made after v2 (grilling session) live in [SPEC.md](SPEC.md), which is the source of truth for building; where the two disagree, the spec wins.
 > Owner: Muhammed. Target: Luckd take-home assessment, 6-8 hours of build effort.
 > Snapshot date for all external limits and prices: 2026-12-10. Re-verify before building (see Appendix B).
 
