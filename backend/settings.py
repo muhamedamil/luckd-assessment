@@ -148,6 +148,18 @@ class ScoringSettings:
 
 
 @dataclass(frozen=True)
+class EvaluationSettings:
+    """The evaluation report's parameters; see settings.yaml."""
+
+    seed: int
+    split_half_repeats: int
+    agreement_points: float
+    mention_count_bounds: tuple[int, ...]
+    rerun_sample: int
+    top_n: int
+
+
+@dataclass(frozen=True)
 class Settings:
     """Runtime configuration for the backend."""
 
@@ -170,6 +182,7 @@ class Settings:
     instagram: InstagramSettings
     cleaning: CleaningSettings
     scoring: ScoringSettings
+    evaluation: EvaluationSettings
     # Salt for hashing author handles; None when unset, and a search that
     # reaches S5 then fails with a note saying what to set.
     author_hash_salt: str | None
@@ -213,6 +226,7 @@ def load_settings(database_url: str | None = None) -> Settings:
         instagram=_parse_instagram_settings(config["instagram"]),
         cleaning=_parse_cleaning_settings(config["cleaning"]),
         scoring=_parse_scoring_settings(config["scoring"]),
+        evaluation=_parse_evaluation_settings(config["evaluation"]),
         author_hash_salt=os.environ.get("AUTHOR_HASH_SALT") or None,
     )
 
@@ -386,6 +400,30 @@ def _parse_scoring_settings(raw: dict[str, Any]) -> ScoringSettings:
         raise SettingsError(
             f"Invalid scoring settings in settings.yaml: {error}"
         ) from error
+
+
+def _parse_evaluation_settings(raw: dict[str, Any]) -> EvaluationSettings:
+    try:
+        settings = EvaluationSettings(
+            seed=int(raw["seed"]),
+            split_half_repeats=int(raw["split_half_repeats"]),
+            agreement_points=float(raw["agreement_points"]),
+            mention_count_bounds=tuple(
+                int(bound) for bound in raw["mention_count_bounds"]
+            ),
+            rerun_sample=int(raw["rerun_sample"]),
+            top_n=int(raw["top_n"]),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SettingsError(
+            f"Invalid evaluation settings in settings.yaml: {error}"
+        ) from error
+    if list(settings.mention_count_bounds) != sorted(settings.mention_count_bounds):
+        raise SettingsError(
+            "Invalid evaluation settings in settings.yaml: mention_count_bounds "
+            "must be in increasing order"
+        )
+    return settings
 
 
 def _optional_float(value: Any) -> float | None:

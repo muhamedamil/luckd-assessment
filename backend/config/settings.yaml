@@ -169,6 +169,21 @@ scoring:
   explanation_mentions_per_reading: 8
   explanation_mention_chars: 300
 
+# The "Run evaluation" report over every restaurant scored so far.
+evaluation:
+  # Seed for the random halves and the rerun sample, so a report repeats.
+  seed: 42
+  split_half_repeats: 20
+  # Two halves of a restaurant agree when their scores (0-10) are this close.
+  agreement_points: 1.0
+  # Agreement is reported for restaurants with fewer kept, scored
+  # mentions than each bound, and for the rest: under 6, 6-11, 12-29, 30+.
+  mention_count_bounds: [6, 12, 30]
+  # Mentions read again without the cache (about 2 AI calls).
+  rerun_sample: 30
+  # Rank changes are also reported as the overlap of the top this many.
+  top_n: 10
+
 # Every external call goes through these limits. Usage is counted per call in
 # `usage_unit`; a cap left out (or null) does not apply to that service.
 # `day_resets_in` is the time zone whose midnight starts a new usage day.
