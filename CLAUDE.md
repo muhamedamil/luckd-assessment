@@ -18,3 +18,17 @@ A chat app: a user's question ("best food spots in Indiranagar") starts a backgr
 - **Prompts are versioned files.** Change a prompt by adding `name.v2.md`, never by editing `v1`; model and prompt version are stored on every LLM output and are part of its cache key.
 - **Simple over production-grade.** Pick the simplest design that runs correctly end to end and respects the limits.
 - Secrets come from environment variables only; `.env.example` lists them.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as a `Status:` line. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created lazily; until then the PRD glossary (Section 4) is authoritative. See `docs/agents/domain.md`.
