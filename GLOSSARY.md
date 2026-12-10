@@ -81,5 +81,9 @@ _Avoid_: Lean, hint
 One to three cited sentences on what the mentions say about a restaurant with not enough evidence for a headline, shown instead of a score.
 _Avoid_: Explanation (that is the cited reasoning behind a score)
 
+**Explanation**:
+Three to six cited sentences on why a restaurant with a headline scored as it did, built only from its scores and its weightiest mentions per reading.
+_Avoid_: Summary, rationale
+
 **Instagram coverage**:
 Whether a restaurant's Instagram evidence is full, partial or none.
